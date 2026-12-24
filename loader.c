@@ -145,8 +145,8 @@ static void start_kernel(handle img, systab *st, u64 mem, u64 low, u64 high, u64
     put32(a + 1032, mm); put32(a + 1036, size); put32(a + 1040, dsize); put32(a + 1044, ver);
     put32(a + 1072, dt); put32(a + 1076, tlen);     /* device tree */
     put32(a + 1080, KBASE); put32(a + 1084, top - KBASE); /* kaddr, ksize */
-    put64(a + 1136, total_ram);                     /* PhysicalMemorySize */
-    put64(a + 1144, 100000000);                     /* FSBFrequency */
+    put64(a + 1144, total_ram);                     /* PhysicalMemorySize */
+    put64(a + 1152, 100000000);                     /* FSBFrequency */
 
     ((void (*)(u64, u64, u64, u64))tr)(tmp, total / 4, args, entry - VBASE);
 }
