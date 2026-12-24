@@ -86,7 +86,7 @@ for w in re.findall(r"0x([0-9a-f]{16})", ask("x/600gx $sp")):
 s.sendall(b"quit\n")
 PY
 rm -f out/mon.sock
-qemu-system-x86_64 -machine q35 -m 2G -cpu Haswell-noTSX,vendor=GenuineIntel -display none \
+qemu-system-x86_64 -machine q35 -m 2G -cpu Penryn,vendor=GenuineIntel -display none \
   -no-reboot -no-shutdown -d int,cpu_reset -D out/qemu.log -serial file:out/serial.log -monitor unix:out/mon.sock,server,nowait -net none \
   -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
   -drive if=pflash,format=raw,file=out/vars.fd \
