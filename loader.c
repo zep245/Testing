@@ -1,4 +1,4 @@
-/* Hackintosh Reborn boot loader, step 1b: read the XNU kernel and load it into memory. */
+/* Hackintosh Reborn boot loader, step 1c: load the XNU kernel and start it. */
 #include <stdint.h>
 typedef uint16_t c16; typedef uint64_t u64; typedef uint32_t u32;
 typedef u64 status; typedef void *handle;
@@ -46,7 +46,112 @@ static struct seg { u64 addr, vsize, off, fsize; } segs[MAXSEG];
 static int nseg;
 static uint8_t map[65536];
 
-static void load_kernel(systab *st, file *k, u64 entry) {
+
+/* ---- step 1c: give XNU its boot information and jump to it ---- */
+__asm__(
+".text\n.globl tramp_start\n.globl tramp_end\n"
+"tramp_start:\n.code64\n"                 /* Windows ABI: rcx=src rdx=dwords r8=bootargs r9=entry */
+"  cli\n  cld\n"
+"  movq %rcx,%rsi\n  movl %edx,%ecx\n  movl %r8d,%ebx\n  movl %r9d,%ebp\n"
+"  leaq tr_gdt(%rip),%rax\n  movq %rax,tr_gdtr+2(%rip)\n  lgdt tr_gdtr(%rip)\n"
+"  leaq tr_stack(%rip),%rsp\n"
+"  pushq $0x08\n  leaq tr32(%rip),%rax\n  pushq %rax\n  lretq\n"
+".code32\ntr32:\n"
+"  movw $0x10,%ax\n  movw %ax,%ds\n  movw %ax,%es\n  movw %ax,%ss\n  movw %ax,%fs\n  movw %ax,%gs\n"
+"  pushl %ecx\n"
+"  movl %cr4,%eax\n  andl $~0x20000,%eax\n  movl %eax,%cr4\n"      /* PCIDE off */
+"  movl %cr0,%eax\n  andl $0x7fffffff,%eax\n  movl %eax,%cr0\n"    /* paging off */
+"  movl $0xc0000080,%ecx\n  movl %ecx,%edi\n  rdmsr\n  andl $~0x100,%eax\n  wrmsr\n"
+"  xorl %eax,%eax\n  movl %eax,%cr4\n"
+"  popl %ecx\n  movl $0x100000,%edi\n  rep movsl\n"
+"  movw $0x3f8,%dx\n  movb $'J',%al\n  outb %al,%dx\n  movb $10,%al\n  outb %al,%dx\n"
+"  movl %ebx,%eax\n  jmpl *%ebp\n"
+".balign 8\ntr_gdt: .quad 0, 0x00cf9a000000ffff, 0x00cf92000000ffff\n"
+"tr_gdtr: .word 23\n  .quad 0\n"
+".balign 16\n  .space 64\ntr_stack:\n"
+".code64\ntramp_end:\n");
+
+extern char tramp_start[], tramp_end[];
+
+#define KBASE 0x100000ULL
+static uint8_t tree[1024]; static u32 tlen;
+static void put32(uint8_t *p, u32 v) { *(u32 *)p = v; }
+static void put64(uint8_t *p, u64 v) { *(u64 *)p = v; }
+static void node(u32 props, u32 kids) { put32(tree + tlen, props); put32(tree + tlen + 4, kids); tlen += 8; }
+static void prop(const char *name, const void *data, u32 len) {
+    for (int i = 0; name[i]; i++) tree[tlen + i] = name[i];
+    put32(tree + tlen + 32, len); tlen += 36;
+    for (u32 i = 0; i < len; i++) tree[tlen + i] = ((const uint8_t *)data)[i];
+    tlen += (len + 3) & ~3u;
+}
+/* smallest device tree: / -> chosen (random-seed), efi -> platform (FSBFrequency) */
+static void build_tree(void) {
+    uint8_t seed[64]; u64 fsb = 100000000, t = __builtin_ia32_rdtsc();
+    for (int i = 0; i < 64; i++) { t = t * 6364136223846793005ULL + __builtin_ia32_rdtsc(); seed[i] = t >> 33; }
+    node(1, 2); prop("name", "device-tree", 12);
+    node(2, 0); prop("name", "chosen", 7); prop("random-seed", seed, 64);
+    node(1, 1); prop("name", "efi", 4);
+    node(2, 0); prop("name", "platform", 9); prop("FSBFrequency", &fsb, 8);
+}
+
+static uint8_t efimap[65536];
+static void start_kernel(handle img, systab *st, u64 mem, u64 low, u64 high, u64 entry) {
+    u64 end = high - VBASE;                         /* physical end of the kernel */
+    u64 args = (end + 4095) & ~4095ULL, dt = args + 4096, mm = dt + 4096;
+    u64 top = mm + sizeof efimap;
+    if (low - VBASE != KBASE) { print("Unexpected kernel base\n"); return; }
+    build_tree();
+
+    /* one temporary block: kernel image, then boot_args, device tree, memory map */
+    status (*alloc)(int, int, u64, u64 *) = (void *)st->bs->f[2];
+    u64 tmp = 0xffffffff, tr = 0xffffffff, total = top - KBASE;
+    if (alloc(1, 2, total / 4096 + 1, &tmp) || alloc(1, 1, 1, &tr)) { print("No memory for jump\n"); return; }
+    if (tmp < top || tr < top) { print("Temporary memory overlaps kernel\n"); return; }
+    uint8_t *t = (uint8_t *)tmp;
+    for (u64 i = 0; i < total; i++) t[i] = 0;
+    for (u64 i = 0; i < high - low; i++) t[i] = ((uint8_t *)mem)[i];
+    for (u32 i = 0; i < tlen; i++) t[dt - KBASE + i] = tree[i];
+    for (long i = 0; i < tramp_end - tramp_start; i++) ((uint8_t *)tr)[i] = tramp_start[i];
+
+    uint8_t *a = t + (args - KBASE);                /* offsets follow pexpert/i386/boot.h */
+    *(uint16_t *)(a + 2) = 2;                       /* Version */
+    a[4] = 64;                                      /* efiMode */
+    const char *cmd = "-v serial=3 debug=0x14e keepsyms=1";
+    for (int i = 0; cmd[i]; i++) a[8 + i] = cmd[i];
+
+    print("Jumping to XNU...\n");
+    u64 size, key, dsize; u32 ver;
+    status (*getmap)(u64 *, void *, u64 *, u64 *, u32 *) = (void *)st->bs->f[4];
+    status (*leave)(handle, u64) = (void *)st->bs->f[26];
+    int tries = 0;
+    for (;;) {
+        size = sizeof efimap;
+        if (getmap(&size, efimap, &key, &dsize, &ver)) return;
+        if (!leave(img, key)) break;
+        if (++tries == 3) return;
+    }
+
+    /* from here on the firmware is gone: no more print() */
+    u64 total_ram = 0;
+    for (u64 off = 0; off < size; off += dsize) {
+        uint8_t *d = efimap + off;
+        u32 type = get32(d);
+        u64 from = get64(d + 8), pages = get64(d + 24), to = from + pages * 4096;
+        if ((type >= 1 && type <= 7) || type == 9 || type == 10) total_ram += pages * 4096;
+        if (from < top && to > KBASE) put32(d, 2);  /* used by the kernel */
+        else if (type == 5 || type == 6) put32(d, 0); /* no runtime services yet */
+    }
+    for (u64 i = 0; i < size; i++) t[mm - KBASE + i] = efimap[i];
+    put32(a + 1032, mm); put32(a + 1036, size); put32(a + 1040, dsize); put32(a + 1044, ver);
+    put32(a + 1072, dt); put32(a + 1076, tlen);     /* device tree */
+    put32(a + 1080, KBASE); put32(a + 1084, top - KBASE); /* kaddr, ksize */
+    put64(a + 1136, total_ram);                     /* PhysicalMemorySize */
+    put64(a + 1144, 100000000);                     /* FSBFrequency */
+
+    ((void (*)(u64, u64, u64, u64))tr)(tmp, total / 4, args, entry - VBASE);
+}
+
+static void load_kernel(handle img, systab *st, file *k, u64 entry) {
     u64 low = ~0ULL, high = 0;
     for (int i = 0; i < nseg; i++) {
         struct seg *g = &segs[i];
@@ -91,6 +196,8 @@ static void load_kernel(systab *st, file *k, u64 entry) {
     }
     print(busy ? "Note: some of that range is reserved\n" : "Final range is free\n");
     print("STEP 1B OK\n");
+    start_kernel(img, st, mem, low, high, entry);
+    print("Jump failed\n");
 }
 
 static void show_kernel(handle img, systab *st) {
@@ -126,7 +233,7 @@ static void show_kernel(handle img, systab *st) {
         if (cmd == 5 && len >= 16 + 17 * 8 && get32(c + 8) == 4) entry = get64(c + 16 + 16 * 8);
         off += len;
     }
-    if (entry) { print("Entry point: "); hex(entry); print("\nSTEP 1A OK\n"); load_kernel(st, k, entry); }
+    if (entry) { print("Entry point: "); hex(entry); print("\nSTEP 1A OK\n"); load_kernel(img, st, k, entry); }
     else print("Entry point not found\n");
 }
 
