@@ -33,4 +33,7 @@ jobs:
         if: always()
         with:
           name: boot-log
-          path: out/serial.log
+          path: |
+            out/serial.log
+            kernel.bin
+          compression-level: 9
