@@ -1,0 +1,47 @@
+name: build-xnu-kernel
+on:
+  push:
+    paths: ['.github/workflows/build-xnu-kernel.yml']
+  workflow_dispatch:
+    inputs:
+      arch:
+        description: CPU
+        type: choice
+        options: [X86_64, ARM64]
+        default: X86_64
+permissions:
+  contents: read
+jobs:
+  kernel:
+    runs-on: macos-26
+    timeout-minutes: 120
+    env:
+      MACOS_VERSION: '26.5'
+      KERNEL_CONFIG: RELEASE
+      ARCH_CONFIG: ${{ inputs.arch || 'X86_64' }}
+      MACHINE_CONFIG: ${{ inputs.arch == 'ARM64' && 'VMAPPLE' || 'NONE' }}
+    steps:
+      - name: Get build script
+        run: git clone --depth 1 https://github.com/blacktop/darwin-xnu-build.git
+      - name: Build XNU
+        working-directory: darwin-xnu-build
+        run: |
+          set -o pipefail
+          ./build.sh 2>&1 | tee ../build.log
+      - name: Pack kernel
+        run: |
+          cd darwin-xnu-build/build/xnu.obj
+          find . -type f \( -name kernel -o -name 'kernel.*' \) > ../../../files.txt
+          cat ../../../files.txt
+          test -s ../../../files.txt
+          while read -r f; do file "$f"; done < ../../../files.txt
+          tar -czf ../../../xnu-kernel.tar.gz -T ../../../files.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: xnu-${{ env.ARCH_CONFIG }}
+          path: |
+            xnu-kernel.tar.gz
+            build.log
+          if-no-files-found: warn
+          retention-days: 3
