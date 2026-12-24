@@ -17,6 +17,19 @@ jobs:
     steps:
       - name: Get build script
         run: git clone --depth 1 https://github.com/blacktop/darwin-xnu-build.git
+      - name: Our change - treat a plain Intel kernel as "static"
+        run: |
+          python3 - <<'PY'
+          p = 'darwin-xnu-build/build.sh'
+          s = open(p).read()
+          assert 'patches() {\n' in s, 'build script changed'
+          add = """    f="${WORK_DIR}/xnu/pexpert/gen/kcformat.c"
+              grep -q 'KCFormatDynamic;' "$f" || { echo "source line not found"; exit 1; }
+              sed -i '' 's/KCFormatDynamic;/KCFormatStatic;/' "$f"
+              echo "HACKINTOSH REBORN patch applied"
+          """
+          open(p, 'w').write(s.replace('patches() {\n', 'patches() {\n' + add, 1))
+          PY
       - name: Build XNU
         working-directory: darwin-xnu-build
         run: |
