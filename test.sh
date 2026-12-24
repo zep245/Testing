@@ -51,11 +51,43 @@ print(code); print("Names found on the stack:")
 for w in re.findall(r"0x([0-9a-f]{16})", stack):
     v = int(w, 16)
     if v >= VBASE and name(v): print("  ", w, name(v))
+# 1) the first CPU errors (exceptions) that happened inside the kernel
+print("\n--- First errors inside the kernel ---")
+seen = 0
+log = open("out/qemu.log", errors="replace").read().split("\n")
+for i, line in enumerate(log):
+    m = re.search(r"v=([0-9a-f]{2}) e=([0-9a-f]+) i=(\d) cpl=\d IP=[0-9a-f]+:([0-9a-f]+)", line)
+    if not m or int(m.group(1), 16) > 31 or m.group(3) != "0": continue
+    ip = int(m.group(4), 16)
+    if not (ip >= VBASE or 0x100000 <= ip < 0x2000000): continue
+    cr2 = re.search(r"CR2=([0-9a-f]+)", " ".join(log[i:i + 25]))
+    print("error", int(m.group(1), 16), "code", m.group(2), "at", hex(ip), name(ip), "address touched:", cr2.group(1) if cr2 else "?")
+    print("\n".join(l for l in log[i + 1:i + 12] if re.match(r"(RAX|RSI|R8 |R12)", l)))
+    seen += 1
+    if seen == 4: break
+if not seen: print("none")
+# 2) text messages that the stopped kernel still holds on its stack
+print("\n--- Messages found on the stack ---")
+data = open(sys.argv[1], "rb").read(); segs = []; off = 32
+for _ in range(struct.unpack_from("<I", data, 16)[0]):
+    cmd, size = struct.unpack_from("<II", data, off)
+    if cmd == 0x19:
+        va, vs, fo, fs = struct.unpack_from("<QQQQ", data, off + 24)
+        segs.append((va, fs, fo))
+    off += size
+shown = set()
+for w in re.findall(r"0x([0-9a-f]{16})", ask("x/600gx $sp")):
+    v = int(w, 16)
+    for va, fs, fo in segs:
+        if va <= v < va + fs and v not in shown:
+            shown.add(v)
+            x = re.match(rb"[\x20-\x7e\n\t]{6,200}\x00", data[fo + v - va:fo + v - va + 201])
+            if x: print("  ", repr(x.group(0)[:-1].decode()))
 s.sendall(b"quit\n")
 PY
 rm -f out/mon.sock
 qemu-system-x86_64 -machine q35 -m 2G -cpu Haswell-noTSX,vendor=GenuineIntel -display none \
-  -no-reboot -no-shutdown -serial file:out/serial.log -monitor unix:out/mon.sock,server,nowait -net none \
+  -no-reboot -no-shutdown -d int,cpu_reset -D out/qemu.log -serial file:out/serial.log -monitor unix:out/mon.sock,server,nowait -net none \
   -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
   -drive if=pflash,format=raw,file=out/vars.fd \
   -drive format=raw,file=out/disk.img &
