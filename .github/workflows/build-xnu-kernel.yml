@@ -1,32 +1,40 @@
-name: boot-test
+name: build-xnu-kernel
 on:
+  push:
+    paths: ['.github/workflows/build-xnu-kernel.yml']
   workflow_dispatch:
 permissions:
   contents: read
-  actions: read
 jobs:
-  boot:
-    runs-on: ubuntu-latest
+  kernel:
+    runs-on: macos-26
+    timeout-minutes: 120
+    env:
+      MACOS_VERSION: '26.5'
+      KERNEL_CONFIG: RELEASE
+      ARCH_CONFIG: X86_64
+      MACHINE_CONFIG: NONE
     steps:
-      - uses: actions/checkout@v4
-      - name: Install tools
-        run: sudo apt-get update && sudo apt-get install -y clang lld qemu-system-x86 ovmf mtools
-      - name: Get our kernel from the last good build
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Get build script
+        run: git clone --depth 1 https://github.com/blacktop/darwin-xnu-build.git
+      - name: Build XNU
+        working-directory: darwin-xnu-build
         run: |
-          id=$(gh run list -R "$GITHUB_REPOSITORY" --workflow build-xnu-kernel.yml --status success --limit 1 --json databaseId -q '.[0].databaseId')
-          [ -n "$id" ] || { echo "No successful kernel build"; exit 1; }
-          gh run download "$id" -R "$GITHUB_REPOSITORY" -n xnu-X86_64 -D dl
-          mkdir k && tar -xzf dl/xnu-kernel.tar.gz -C k
-          f=$(find k -type f -name 'kernel*' ! -path '*dSYM*' -exec sh -c 'file -b "$1" | grep -q "Mach-O 64-bit.*executable" && echo "$1"' _ {} \; | head -1)
-          [ -n "$f" ] || { echo "No kernel file found"; exit 1; }
-          echo "Using $f"
-          cp "$f" kernel.bin
-      - name: Boot in virtual machine
-        run: bash boot/test.sh kernel.bin
+          set -o pipefail
+          ./build.sh 2>&1 | tee ../build.log
+      - name: Pack kernel
+        run: |
+          cd darwin-xnu-build/build/xnu.obj
+          find . -type f \( -name kernel -o -name 'kernel.*' \) > ../../../files.txt
+          cat ../../../files.txt
+          test -s ../../../files.txt
+          tar -czf ../../../xnu-kernel.tar.gz -T ../../../files.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: boot-log
-          path: out/serial.log
+          name: xnu-X86_64
+          path: |
+            xnu-kernel.tar.gz
+            build.log
+          if-no-files-found: warn
+          retention-days: 3
