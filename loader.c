@@ -1,4 +1,4 @@
-/* Hackintosh Reborn boot loader, step 1a: read the XNU kernel and show its layout. */
+/* Hackintosh Reborn boot loader, step 1b: read the XNU kernel and load it into memory. */
 #include <stdint.h>
 typedef uint16_t c16; typedef uint64_t u64; typedef uint32_t u32;
 typedef u64 status; typedef void *handle;
@@ -39,6 +39,60 @@ static u64 get64(const uint8_t *p) { return *(const u64 *)p; }
 
 static uint8_t buf[65536];
 
+
+#define VBASE 0xffffff8000000000ULL
+#define MAXSEG 32
+static struct seg { u64 addr, vsize, off, fsize; } segs[MAXSEG];
+static int nseg;
+static uint8_t map[65536];
+
+static void load_kernel(systab *st, file *k, u64 entry) {
+    u64 low = ~0ULL, high = 0;
+    for (int i = 0; i < nseg; i++) {
+        struct seg *g = &segs[i];
+        if (!g->vsize) continue;
+        if (g->addr < VBASE || g->fsize > g->vsize || g->addr - VBASE > 0x40000000 || g->vsize > 0x10000000) {
+            print("Bad segment\n"); return;
+        }
+        if (g->addr < low) low = g->addr;
+        if (g->addr + g->vsize > high) high = g->addr + g->vsize;
+    }
+    if (entry < low || entry >= high) { print("Entry is outside the kernel\n"); return; }
+
+    u64 pages = (high - low + 4095) / 4096, mem = 0;
+    status (*alloc)(int, int, u64, u64 *) = (void *)st->bs->f[2];
+    if (alloc(0, 2, pages, &mem)) { print("Not enough memory\n"); return; }
+    uint8_t *m = (uint8_t *)mem;
+    for (u64 i = 0; i < pages * 4096; i++) m[i] = 0;
+    for (int i = 0; i < nseg; i++) {
+        struct seg *g = &segs[i];
+        u64 n = g->fsize;
+        if (!g->vsize || !n) continue;
+        if (k->setpos(k, g->off) || k->read(k, &n, m + (g->addr - low)) || n != g->fsize) {
+            print("Read error\n"); return;
+        }
+    }
+    print("Loaded at: "); hex(mem); print("  size: "); hex(pages * 4096);
+    print("\nFinal address must be: "); hex(low - VBASE); print(" to "); hex(high - VBASE);
+    print("\nFirst bytes at entry: "); hex(get64(m + (entry - low))); print("\n");
+
+    /* which parts of the final address range does the firmware keep for itself? */
+    u64 size = sizeof map, key, dsize; u32 ver;
+    status (*getmap)(u64 *, void *, u64 *, u64 *, u32 *) = (void *)st->bs->f[4];
+    if (getmap(&size, map, &key, &dsize, &ver)) { print("Cannot read memory map\n"); return; }
+    int busy = 0;
+    for (u64 off = 0; off < size; off += dsize) {
+        u32 type = get32(map + off);
+        u64 a = get64(map + off + 8), b = a + get64(map + off + 24) * 4096;
+        if (a < high - VBASE && b > low - VBASE && !((type >= 1 && type <= 4) || type == 7)) {
+            print("  reserved: "); hex(a); print(" to "); hex(b); print(" type "); hex(type); print("\n");
+            busy++;
+        }
+    }
+    print(busy ? "Note: some of that range is reserved\n" : "Final range is free\n");
+    print("STEP 1B OK\n");
+}
+
 static void show_kernel(handle img, systab *st) {
     guid li = {0x5B1B31A1, 0x9562, 0x11d2, {0x8E,0x3F,0x00,0xA0,0xC9,0x69,0x72,0x3B}};
     guid sf = {0x964E5B22, 0x6459, 0x11d2, {0x8E,0x39,0x00,0xA0,0xC9,0x69,0x72,0x3B}};
@@ -63,6 +117,8 @@ static void show_kernel(handle img, systab *st) {
         u32 cmd = get32(c), len = get32(c + 4);
         if (len < 8 || len > size - off) { print("Bad load command\n"); return; }
         if (cmd == 0x19 && len >= 72) {
+            if (nseg == MAXSEG) { print("Too many segments\n"); return; }
+            segs[nseg++] = (struct seg){ get64(c + 24), get64(c + 32), get64(c + 40), get64(c + 48) };
             char name[17] = {0};
             for (int j = 0; j < 16; j++) name[j] = c[8 + j];
             print("  "); print(name); print("  "); hex(get64(c + 24)); print("  "); hex(get64(c + 32)); print("\n");
@@ -70,7 +126,7 @@ static void show_kernel(handle img, systab *st) {
         if (cmd == 5 && len >= 16 + 17 * 8 && get32(c + 8) == 4) entry = get64(c + 16 + 16 * 8);
         off += len;
     }
-    if (entry) { print("Entry point: "); hex(entry); print("\nSTEP 1A OK\n"); }
+    if (entry) { print("Entry point: "); hex(entry); print("\nSTEP 1A OK\n"); load_kernel(st, k, entry); }
     else print("Entry point not found\n");
 }
 
