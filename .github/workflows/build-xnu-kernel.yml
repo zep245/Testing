@@ -208,6 +208,22 @@ jobs:
           cat ../../../files.txt
           test -s ../../../files.txt
           tar -czf ../../../xnu-kernel.tar.gz -T ../../../files.txt
+      - name: Show only the errors
+        if: failure()
+        run: |
+          grep -n -E -A3 '(error:|[Ee]rror [0-9]+$|Undefined symbols|duplicate symbol|ld: |Traceback|AssertionError)' build.log \
+            | grep -v 'patch does not apply' | cut -c1-300 > all-errors.txt || true
+          head -n 150 all-errors.txt > errors.txt
+          echo '----- last lines of the log -----' >> errors.txt
+          tail -n 40 build.log | cut -c1-300 >> errors.txt
+          cat errors.txt
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: errors
+          path: errors.txt
+          if-no-files-found: warn
+          retention-days: 3
       - uses: actions/upload-artifact@v4
         if: always()
         with:
