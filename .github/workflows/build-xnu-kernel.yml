@@ -52,6 +52,47 @@ jobs:
           }
           STARTUP(EARLY_BOOT, STARTUP_RANK_FIRST, hr_test_crypto_init);
           C
+      - name: Our platform driver
+        run: |
+          cat > hr_platform.cpp <<'CPP'
+
+          /* HACKINTOSH REBORN - our first platform driver (version 1).
+           * It only tells XNU "this computer is handled". No PCI, disk or keyboard yet. */
+          class RebornPlatform : public IOPlatformExpert {
+          	OSDeclareDefaultStructors(RebornPlatform);
+
+          public:
+          	bool start(IOService * provider) APPLE_KEXT_OVERRIDE;
+          };
+
+          OSDefineMetaClassAndStructors(RebornPlatform, IOPlatformExpert);
+
+          bool
+          RebornPlatform::start(IOService * provider)
+          {
+          	if (!IOPlatformExpert::start(provider)) {
+          		return false;
+          	}
+          	ml_set_max_cpus(1);     /* one CPU for now; XNU waits until it knows this */
+          	printf("HACKINTOSH REBORN: RebornPlatform started\n");
+          	registerService();
+          	return true;
+          }
+          CPP
+          cat > hr_config.py <<'PYCFG'
+          import sys, re
+          path = sys.argv[1]
+          s = open(path).read()
+          entry = """    "   {"
+              "     'IOClass'         = RebornPlatform;"
+              "     'IOProviderClass' = IOPlatformExpertDevice;"
+              "     'IOProbeScore'    = 1000:32;"
+              "   },"
+          """
+          s, n = re.subn(r'(gIOKernelConfigTables =\s*"\("\n)', lambda m: m.group(1) + entry, s)
+          assert n == 1, "driver table not found"
+          open(path, "w").write(s)
+          PYCFG
       - name: Our change - treat a plain Intel kernel as "static"
         run: |
           python3 - <<'PY'
@@ -64,6 +105,9 @@ jobs:
               echo "HACKINTOSH REBORN patch applied"
               cat "$GITHUB_WORKSPACE/hr_stubs.c" >> "${WORK_DIR}/xnu/osfmk/prng/prng_random.c"
               echo "HACKINTOSH REBORN test stubs added"
+              cat "$GITHUB_WORKSPACE/hr_platform.cpp" >> "${WORK_DIR}/xnu/iokit/Kernel/IOPlatformExpert.cpp"
+              python3 "$GITHUB_WORKSPACE/hr_config.py" "${WORK_DIR}/xnu/iokit/KernelConfigTables.cpp"
+              echo "HACKINTOSH REBORN platform driver added"
           """
           open(p, 'w').write(s.replace('patches() {\n', 'patches() {\n' + add, 1))
           PY
