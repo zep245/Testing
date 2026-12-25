@@ -93,6 +93,25 @@ jobs:
           assert n == 1, "driver table not found"
           open(path, "w").write(s)
           PYCFG
+      - name: Our boot fixes
+        run: |
+          cat > hr_fixes.py <<'PYFIX'
+          import sys
+          root = sys.argv[1]
+          def change(path, old, new, times=1):
+              s = open(root + "/" + path).read()
+              assert s.count(old) == times, path + ": source line not found"
+              open(root + "/" + path, "w").write(s.replace(old, new))
+          # 1) Real fix: keep the commpage writable. vm_protect left it read-only until a
+          #    page fault, and the scheduler wrote to it first, where a fault is fatal.
+          change("osfmk/i386/commpage/commpage.c",
+                 "kr = vm_protect(kernel_map, kernel_addr, area_used, FALSE, VM_PROT_READ | VM_PROT_WRITE);",
+                 "/* HACKINTOSH REBORN: vm_protect removed, the wired page is already read/write */")
+          # 2) TEST ONLY: skip the trust cache (code signing list). It needs Apple's image4 kext.
+          change("bsd/kern/kern_trustcache.c",
+                 "\ntrust_cache_runtime_init(void)\n{\n",
+                 "\ntrust_cache_runtime_init(void)\n{\n\tvolatile int hr_test_skip = 1;\n\tif (hr_test_skip) {\n\t\treturn;\n\t}\n", times=3)   # the file has three versions of this function
+          PYFIX
       - name: Our change - treat a plain Intel kernel as "static"
         run: |
           python3 - <<'PY'
@@ -108,6 +127,8 @@ jobs:
               cat "$GITHUB_WORKSPACE/hr_platform.cpp" >> "${WORK_DIR}/xnu/iokit/Kernel/IOPlatformExpert.cpp"
               python3 "$GITHUB_WORKSPACE/hr_config.py" "${WORK_DIR}/xnu/iokit/KernelConfigTables.cpp"
               echo "HACKINTOSH REBORN platform driver added"
+              python3 "$GITHUB_WORKSPACE/hr_fixes.py" "${WORK_DIR}/xnu"
+              echo "HACKINTOSH REBORN boot fixes applied"
           """
           open(p, 'w').write(s.replace('patches() {\n', 'patches() {\n' + add, 1))
           PY
