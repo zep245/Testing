@@ -1,4 +1,4 @@
-/* Hackintosh Reborn boot loader, step 1c: load the XNU kernel and start it. */
+/* Hackintosh Reborn boot loader, step 1d: start XNU and give it what it needs. */
 #include <stdint.h>
 typedef uint16_t c16; typedef uint64_t u64; typedef uint32_t u32;
 typedef u64 status; typedef void *handle;
@@ -95,10 +95,26 @@ static void build_tree(void) {
 }
 
 static uint8_t efimap[65536];
+
+/* XNU finds the ACPI tables (CPU list and more) through the EFI system table.
+ * Give it a copy without runtime services, with a matching checksum. */
+static u32 crc32(const uint8_t *p, u32 n) {
+    u32 c = ~0u;
+    while (n--) { c ^= *p++; for (int i = 0; i < 8; i++) c = (c >> 1) ^ (0xedb88320u & -(c & 1)); }
+    return ~c;
+}
+static void copy_systab(uint8_t *to, systab *st) {
+    u32 n = get32((uint8_t *)st + 12);               /* header size */
+    if (n > 4096) n = 4096;
+    for (u32 i = 0; i < n; i++) to[i] = ((uint8_t *)st)[i];
+    put64(to + 88, 0);                               /* RuntimeServices */
+    put32(to + 16, 0); put32(to + 16, crc32(to, n));
+}
 static void start_kernel(handle img, systab *st, u64 mem, u64 low, u64 high, u64 entry) {
     u64 end = high - VBASE;                         /* physical end of the kernel */
     u64 args = (end + 4095) & ~4095ULL, dt = args + 4096, mm = dt + 4096;
-    u64 top = mm + sizeof efimap;
+    u64 est = mm + sizeof efimap;
+    u64 top = est + 4096;
     if (low - VBASE != KBASE) { print("Unexpected kernel base\n"); return; }
     build_tree();
 
@@ -111,12 +127,13 @@ static void start_kernel(handle img, systab *st, u64 mem, u64 low, u64 high, u64
     for (u64 i = 0; i < total; i++) t[i] = 0;
     for (u64 i = 0; i < high - low; i++) t[i] = ((uint8_t *)mem)[i];
     for (u32 i = 0; i < tlen; i++) t[dt - KBASE + i] = tree[i];
+    copy_systab(t + (est - KBASE), st);
     for (long i = 0; i < tramp_end - tramp_start; i++) ((uint8_t *)tr)[i] = tramp_start[i];
 
     uint8_t *a = t + (args - KBASE);                /* offsets follow pexpert/i386/boot.h */
     *(uint16_t *)(a + 2) = 2;                       /* Version */
     a[4] = 64;                                      /* efiMode */
-    const char *cmd = "-v serial=3 debug=0x14e keepsyms=1";
+    const char *cmd = "-v serial=3 debug=0x14e keepsyms=1 kt_fixed_zones=200";
     for (int i = 0; cmd[i]; i++) a[8 + i] = cmd[i];
 
     print("Jumping to XNU...\n");
@@ -140,11 +157,13 @@ static void start_kernel(handle img, systab *st, u64 mem, u64 low, u64 high, u64
         if ((type >= 1 && type <= 7) || type == 9 || type == 10) total_ram += pages * 4096;
         if (from < top && to > KBASE) put32(d, 2);  /* used by the kernel */
         else if (type == 5 || type == 6) put32(d, 0); /* no runtime services yet */
+        put64(d + 32, get64(d + 32) & ~(1ULL << 63)); /* so XNU does not map runtime areas */
     }
     for (u64 i = 0; i < size; i++) t[mm - KBASE + i] = efimap[i];
     put32(a + 1032, mm); put32(a + 1036, size); put32(a + 1040, dsize); put32(a + 1044, ver);
     put32(a + 1072, dt); put32(a + 1076, tlen);     /* device tree */
     put32(a + 1080, KBASE); put32(a + 1084, top - KBASE); /* kaddr, ksize */
+    put32(a + 1104, est);                           /* efiSystemTable */
     put64(a + 1144, total_ram);                     /* PhysicalMemorySize */
     put64(a + 1152, 100000000);                     /* FSBFrequency */
 
