@@ -17,6 +17,41 @@ jobs:
     steps:
       - name: Get build script
         run: git clone --depth 1 https://github.com/blacktop/darwin-xnu-build.git
+      - name: Our test-only crypto stand-ins
+        run: |
+          cat > hr_stubs.c <<'C'
+          /* HACKINTOSH REBORN - TEST ONLY. NOT SECURE. Never ship this.
+           * Empty stand-ins for the two tables that corecrypto normally fills.
+           * They return 0 and produce no real cryptography or random numbers. */
+          #include <kern/startup.h>
+          #include <libkern/crypto/register_crypto.h>
+
+          static int
+          hr_test_stub(void)
+          {
+          	return 0;
+          }
+
+          static void *hr_test_crypto[sizeof(struct crypto_functions) / sizeof(void *)];
+
+          static void
+          hr_test_crypto_init(void)
+          {
+          	void **prng = (void **)(uintptr_t)&prng_funcs;
+
+          	for (size_t i = 0; i < sizeof(hr_test_crypto) / sizeof(void *); i++) {
+          		hr_test_crypto[i] = (void *)(uintptr_t)hr_test_stub;
+          	}
+          	register_crypto_functions((crypto_functions_t)(uintptr_t)hr_test_crypto);
+
+          	for (size_t i = 0; i < sizeof(prng_funcs) / sizeof(void *); i++) {
+          		prng[i] = (void *)(uintptr_t)hr_test_stub;
+          	}
+          	prng_ready = 1;
+          	printf("HACKINTOSH REBORN: TEST crypto stubs in use (NOT SECURE)\n");
+          }
+          STARTUP(EARLY_BOOT, STARTUP_RANK_FIRST, hr_test_crypto_init);
+          C
       - name: Our change - treat a plain Intel kernel as "static"
         run: |
           python3 - <<'PY'
@@ -27,6 +62,8 @@ jobs:
               grep -q 'KCFormatDynamic;' "$f" || { echo "source line not found"; exit 1; }
               sed -i '' 's/KCFormatDynamic;/KCFormatStatic;/' "$f"
               echo "HACKINTOSH REBORN patch applied"
+              cat "$GITHUB_WORKSPACE/hr_stubs.c" >> "${WORK_DIR}/xnu/osfmk/prng/prng_random.c"
+              echo "HACKINTOSH REBORN test stubs added"
           """
           open(p, 'w').write(s.replace('patches() {\n', 'patches() {\n' + add, 1))
           PY
