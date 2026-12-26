@@ -17,6 +17,19 @@ jobs:
     steps:
       - name: Get build script
         run: git clone --depth 1 https://github.com/blacktop/darwin-xnu-build.git
+      - name: Tools without slow Homebrew builds
+        run: |
+          # gum only draws a version menu and xcodes only installs Xcode: we need neither
+          for t in gum xcodes; do
+            command -v $t >/dev/null || { printf '#!/bin/sh\nexit 0\n' | sudo tee /usr/local/bin/$t >/dev/null; sudo chmod +x /usr/local/bin/$t; }
+          done
+          if ! command -v ninja >/dev/null; then
+            curl -fsSL -o ninja.zip https://github.com/ninja-build/ninja/releases/download/v1.13.1/ninja-mac.zip
+            sudo unzip -o ninja.zip -d /usr/local/bin
+          fi
+          command -v jq cmake ninja gum xcodes
+          # never build tools from source; stop with a clear message instead
+          sed -i '' 's/brew install jq gum xcodes bash cmake ninja/echo "error: a build tool is missing"; exit 1/' darwin-xnu-build/build.sh
       - name: Our test-only crypto stand-ins
         run: |
           cat > hr_stubs.c <<'C'
