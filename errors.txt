@@ -1,0 +1,191 @@
+53:[33;01m[warning] [39;49;00mSkipping patch /Users/runner/work/Testing/Testing/darwin-xnu-build/patches/26.0/link_kdk.patch (already upstream, previously applied, or malformed): error: patch failed: makedefs/MakeInc.def:1095
+55:[33;01m[warning] [39;49;00mSkipping patch /Users/runner/work/Testing/Testing/darwin-xnu-build/patches/26.0/remove_applefeatures_include.patch (already upstream, previously applied, or malformed): error: patch failed: osfmk/vm/vm_resident.c:61
+57-[35;01m ⇒ [39;49;00mApplying patch: /Users/runner/work/Testing/Testing/darwin-xnu-build/patches/26.0/simplify_san_lipo.patch
+58-[35;01m ⇒ [39;49;00mCreating virtual environment
+59-[34;01m[info] [39;49;00mActivating virtual environment
+--
+4125:/Users/runner/work/Testing/Testing/darwin-xnu-build/dtrace/dtrace.xcodeproj: ctfdump: ld: warning: object file (/Users/runner/work/Testing/Testing/darwin-xnu-build/build/dtrace.obj/UninstalledProducts/macosx/libelf.a[x86_64][2](clscook_ELF64.o)) was built for newer 'macOS' version (26.5) than b
+4126:/Users/runner/work/Testing/Testing/darwin-xnu-build/dtrace/dtrace.xcodeproj: ctfdump: ld: warning: object file (/Users/runner/work/Testing/Testing/darwin-xnu-build/build/dtrace.obj/UninstalledProducts/macosx/libelf.a[x86_64][3](clscook.o)) was built for newer 'macOS' version (26.5) than being l
+4127:/Users/runner/work/Testing/Testing/darwin-xnu-build/dtrace/dtrace.xcodeproj: ctfdump: ld: warning: object file (/Users/runner/work/Testing/Testing/darwin-xnu-build/build/dtrace.obj/UninstalledProducts/macosx/libelf.a[x86_64][5](cook.o)) was built for newer 'macOS' version (26.5) than being link
+4128:/Users/runner/work/Testing/Testing/darwin-xnu-build/dtrace/dtrace.xcodeproj: ctfdump: ld: warning: object file (/Users/runner/work/Testing/Testing/darwin-xnu-build/build/dtrace.obj/UninstalledProducts/macosx/libelf.a[x86_64][6](data.o)) was built for newer 'macOS' version (26.5) than being link
+4129:/Users/runner/work/Testing/Testing/darwin-xnu-build/dtrace/dtrace.xcodeproj: ctfdump: ld: warning: object file (/Users/runner/work/Testing/Testing/darwin-xnu-build/build/dtrace.obj/UninstalledProducts/macosx/libelf.a[x86_64][7](gelf.o)) was built for newer 'macOS' version (26.5) than being link
+4130:/Users/runner/work/Testing/Testing/darwin-xnu-build/dtrace/dtrace.xcodeproj: ctfdump: ld: warning: object file (/Users/runner/work/Testing/Testing/darwin-xnu-build/build/dtrace.obj/UninstalledProducts/macosx/libelf.a[x86_64][8](getehdr.o)) was built for newer 'macOS' version (26.5) than being l
+4131:/Users/runner/work/Testing/Testing/darwin-xnu-build/dtrace/dtrace.xcodeproj: ctfdump: ld: warning: object file (/Users/runner/work/Testing/Testing/darwin-xnu-build/build/dtrace.obj/UninstalledProducts/macosx/libelf.a[x86_64][9](getident.o)) was built for newer 'macOS' version (26.5) than being 
+4132:/Users/runner/work/Testing/Testing/darwin-xnu-build/dtrace/dtrace.xcodeproj: ctfdump: ld: warning: object file (/Users/runner/work/Testing/Testing/darwin-xnu-build/build/dtrace.obj/UninstalledProducts/macosx/libelf.a[x86_64][10](getscn.o)) was built for newer 'macOS' version (26.5) than being l
+4133:/Users/runner/work/Testing/Testing/darwin-xnu-build/dtrace/dtrace.xcodeproj: ctfdump: ld: warning: object file (/Users/runner/work/Testing/Testing/darwin-xnu-build/build/dtrace.obj/UninstalledProducts/macosx/libelf.a[x86_64][11](getshdr.o)) was built for newer 'macOS' version (26.5) than being 
+4134:/Users/runner/work/Testing/Testing/darwin-xnu-build/dtrace/dtrace.xcodeproj: ctfdump: ld: warning: object file (/Users/runner/work/Testing/Testing/darwin-xnu-build/build/dtrace.obj/UninstalledProducts/macosx/libelf.a[x86_64][12](input.o)) was built for newer 'macOS' version (26.5) than being li
+4135:/Users/runner/work/Testing/Testing/darwin-xnu-build/dtrace/dtrace.xcodeproj: ctfdump: ld: warning: object file (/Users/runner/work/Testing/Testing/darwin-xnu-build/build/dtrace.obj/UninstalledProducts/macosx/libelf.a[x86_64][13](kind.o)) was built for newer 'macOS' version (26.5) than being lin
+4136:/Users/runner/work/Testing/Testing/darwin-xnu-build/dtrace/dtrace.xcodeproj: ctfdump: ld: warning: object file (/Users/runner/work/Testing/Testing/darwin-xnu-build/build/dtrace.obj/UninstalledProducts/macosx/libelf.a[x86_64][14](ndxscn.o)) was built for newer 'macOS' version (26.5) than being l
+4137:/Users/runner/work/Testing/Testing/darwin-xnu-build/dtrace/dtrace.xcodeproj: ctfdump: ld: warning: object file (/Users/runner/work/Testing/Testing/darwin-xnu-build/build/dtrace.obj/UninstalledProducts/macosx/libelf.a[x86_64][15](nextscn.o)) was built for newer 'macOS' version (26.5) than being 
+4138:/Users/runner/work/Testing/Testing/darwin-xnu-build/dtrace/dtrace.xcodeproj: ctfdump: ld: warning: object file (/Users/runner/work/Testing/Testing/darwin-xnu-build/build/dtrace.obj/UninstalledProducts/macosx/libelf.a[x86_64][16](strptr.o)) was built for newer 'macOS' version (26.5) than being l
+4139:/Users/runner/work/Testing/Testing/darwin-xnu-build/dtrace/dtrace.xcodeproj: ctfdump: ld: warning: object file (/Users/runner/work/Testing/Testing/darwin-xnu-build/build/dtrace.obj/UninstalledProducts/macosx/libelf.a[x86_64][17](xlate.o)) was built for newer 'macOS' version (26.5) than being li
+4140:/Users/runner/work/Testing/Testing/darwin-xnu-build/dtrace/dtrace.xcodeproj: ctfdump: ld: warning: object file (/Users/runner/work/Testing/Testing/darwin-xnu-build/build/dtrace.obj/UninstalledProducts/macosx/libelf.a[x86_64][18](begin.o)) was built for newer 'macOS' version (26.5) than being li
+4141:/Users/runner/work/Testing/Testing/darwin-xnu-build/dtrace/dtrace.xcodeproj: ctfdump: ld: warning: object file (/Users/runner/work/Testing/Testing/darwin-xnu-build/build/dtrace.obj/UninstalledProducts/macosx/libelf.a[x86_64][19](end.o)) was built for newer 'macOS' version (26.5) than being link
+4142:/Users/runner/work/Testing/Testing/darwin-xnu-build/dtrace/dtrace.xcodeproj: ctfdump: ld: warning: object file (/Users/runner/work/Testing/Testing/darwin-xnu-build/build/dtrace.obj/UninstalledProducts/macosx/libelf.a[x86_64][20](error.o)) was built for newer 'macOS' version (26.5) than being li
+4143:/Users/runner/work/Testing/Testing/darwin-xnu-build/dtrace/dtrace.xcodeproj: ctfdump: ld: warning: object file (/Users/runner/work/Testing/Testing/darwin-xnu-build/build/dtrace.obj/UninstalledProducts/macosx/libelf.a[x86_64][21](getdata.o)) was built for newer 'macOS' version (26.5) than being 
+4144:/Users/runner/work/Testing/Testing/darwin-xnu-build/dtrace/dtrace.xcodeproj: ctfdump: ld: warning: object file (/Users/runner/work/Testing/Testing/darwin-xnu-build/build/dtrace.obj/UninstalledProducts/macosx/libelf.a[x86_64][23](xlate64.o)) was built for newer 'macOS' version (26.5) than being 
+4145:/Users/runner/work/Testing/Testing/darwin-xnu-build/dtrace/dtrace.xcodeproj: ctfdump: ld: warning: object file (/Users/runner/work/Testing/Testing/darwin-xnu-build/build/dtrace.obj/dtrace.build/Release/ctfdump.build/Objects-normal/x86_64/ctfdump_lto.o) was built for newer 'macOS' version (26.5)
+4146-
+4147-CompileC /Users/runner/work/Testing/Testing/darwin-xnu-build/build/dtrace.obj/dtrace.build/Release/ctfdump.build/Objects-normal/arm64/array.o /Users/runner/work/Testing/Testing/darwin-xnu-build/dtrace/tools/ctfconvert/array.c normal arm64 c com.apple.compilers.llvm.clang.1_0.compiler (in target
+4148-    cd /Users/runner/work/Testing/Testing/darwin-xnu-build/dtrace
+--
+4164:/Users/runner/work/Testing/Testing/darwin-xnu-build/dtrace/dtrace.xcodeproj: ctfdump: ld: warning: object file (/Users/runner/work/Testing/Testing/darwin-xnu-build/build/dtrace.obj/UninstalledProducts/macosx/libelf.a[arm64][2](clscook_ELF64.o)) was built for newer 'macOS' version (26.5) than be
+4165:/Users/runner/work/Testing/Testing/darwin-xnu-build/dtrace/dtrace.xcodeproj: ctfdump: ld: warning: object file (/Users/runner/work/Testing/Testing/darwin-xnu-build/build/dtrace.obj/UninstalledProducts/macosx/libelf.a[arm64][3](clscook.o)) was built for newer 'macOS' version (26.5) than being li
+4166:/Users/runner/work/Testing/Testing/darwin-xnu-build/dtrace/dtrace.xcodeproj: ctfdump: ld: warning: object file (/Users/runner/work/Testing/Testing/darwin-xnu-build/build/dtrace.obj/UninstalledProducts/macosx/libelf.a[arm64][5](cook.o)) was built for newer 'macOS' version (26.5) than being linke
+4167:/Users/runner/work/Testing/Testing/darwin-xnu-build/dtrace/dtrace.xcodeproj: ctfdump: ld: warning: object file (/Users/runner/work/Testing/Testing/darwin-xnu-build/build/dtrace.obj/UninstalledProducts/macosx/libelf.a[arm64][6](data.o)) was built for newer 'macOS' version (26.5) than being linke
+4168:/Users/runner/work/Testing/Testing/darwin-xnu-build/dtrace/dtrace.xcodeproj: ctfdump: ld: warning: object file (/Users/runner/work/Testing/Testing/darwin-xnu-build/build/dtrace.obj/UninstalledProducts/macosx/libelf.a[arm64][7](gelf.o)) was built for newer 'macOS' version (26.5) than being linke
+4169:/Users/runner/work/Testing/Testing/darwin-xnu-build/dtrace/dtrace.xcodeproj: ctfdump: ld: warning: object file (/Users/runner/work/Testing/Testing/darwin-xnu-build/build/dtrace.obj/UninstalledProducts/macosx/libelf.a[arm64][8](getehdr.o)) was built for newer 'macOS' version (26.5) than being li
+4170:/Users/runner/work/Testing/Testing/darwin-xnu-build/dtrace/dtrace.xcodeproj: ctfdump: ld: warning: object file (/Users/runner/work/Testing/Testing/darwin-xnu-build/build/dtrace.obj/UninstalledProducts/macosx/libelf.a[arm64][9](getident.o)) was built for newer 'macOS' version (26.5) than being l
+4171:/Users/runner/work/Testing/Testing/darwin-xnu-build/dtrace/dtrace.xcodeproj: ctfdump: ld: warning: object file (/Users/runner/work/Testing/Testing/darwin-xnu-build/build/dtrace.obj/UninstalledProducts/macosx/libelf.a[arm64][10](getscn.o)) was built for newer 'macOS' version (26.5) than being li
+4172:/Users/runner/work/Testing/Testing/darwin-xnu-build/dtrace/dtrace.xcodeproj: ctfdump: ld: warning: object file (/Users/runner/work/Testing/Testing/darwin-xnu-build/build/dtrace.obj/UninstalledProducts/macosx/libelf.a[arm64][11](getshdr.o)) was built for newer 'macOS' version (26.5) than being l
+4173:/Users/runner/work/Testing/Testing/darwin-xnu-build/dtrace/dtrace.xcodeproj: ctfdump: ld: warning: object file (/Users/runner/work/Testing/Testing/darwin-xnu-build/build/dtrace.obj/UninstalledProducts/macosx/libelf.a[arm64][12](input.o)) was built for newer 'macOS' version (26.5) than being lin
+4174:/Users/runner/work/Testing/Testing/darwin-xnu-build/dtrace/dtrace.xcodeproj: ctfdump: ld: warning: object file (/Users/runner/work/Testing/Testing/darwin-xnu-build/build/dtrace.obj/UninstalledProducts/macosx/libelf.a[arm64][13](kind.o)) was built for newer 'macOS' version (26.5) than being link
+4175:/Users/runner/work/Testing/Testing/darwin-xnu-build/dtrace/dtrace.xcodeproj: ctfdump: ld: warning: object file (/Users/runner/work/Testing/Testing/darwin-xnu-build/build/dtrace.obj/UninstalledProducts/macosx/libelf.a[arm64][14](ndxscn.o)) was built for newer 'macOS' version (26.5) than being li
+4176:/Users/runner/work/Testing/Testing/darwin-xnu-build/dtrace/dtrace.xcodeproj: ctfdump: ld: warning: object file (/Users/runner/work/Testing/Testing/darwin-xnu-build/build/dtrace.obj/UninstalledProducts/macosx/libelf.a[arm64][15](nextscn.o)) was built for newer 'macOS' version (26.5) than being l
+4177:/Users/runner/work/Testing/Testing/darwin-xnu-build/dtrace/dtrace.xcodeproj: ctfdump: ld: warning: object file (/Users/runner/work/Testing/Testing/darwin-xnu-build/build/dtrace.obj/UninstalledProducts/macosx/libelf.a[arm64][16](strptr.o)) was built for newer 'macOS' version (26.5) than being li
+4178:/Users/runner/work/Testing/Testing/darwin-xnu-build/dtrace/dtrace.xcodeproj: ctfdump: ld: warning: object file (/Users/runner/work/Testing/Testing/darwin-xnu-build/build/dtrace.obj/UninstalledProducts/macosx/libelf.a[arm64][17](xlate.o)) was built for newer 'macOS' version (26.5) than being lin
+4179:/Users/runner/work/Testing/Testing/darwin-xnu-build/dtrace/dtrace.xcodeproj: ctfdump: ld: warning: object file (/Users/runner/work/Testing/Testing/darwin-xnu-build/build/dtrace.obj/UninstalledProducts/macosx/libelf.a[arm64][18](begin.o)) was built for newer 'macOS' version (26.5) than being lin
+4180:/Users/runner/work/Testing/Testing/darwin-xnu-build/dtrace/dtrace.xcodeproj: ctfdump: ld: warning: object file (/Users/runner/work/Testing/Testing/darwin-xnu-build/build/dtrace.obj/UninstalledProducts/macosx/libelf.a[arm64][19](end.o)) was built for newer 'macOS' version (26.5) than being linke
+4181:/Users/runner/work/Testing/Testing/darwin-xnu-build/dtrace/dtrace.xcodeproj: ctfdump: ld: warning: object file (/Users/runner/work/Testing/Testing/darwin-xnu-build/build/dtrace.obj/UninstalledProducts/macosx/libelf.a[arm64][20](error.o)) was built for newer 'macOS' version (26.5) than being lin
+4182:/Users/runner/work/Testing/Testing/darwin-xnu-build/dtrace/dtrace.xcodeproj: ctfdump: ld: warning: object file (/Users/runner/work/Testing/Testing/darwin-xnu-build/build/dtrace.obj/UninstalledProducts/macosx/libelf.a[arm64][21](getdata.o)) was built for newer 'macOS' version (26.5) than being l
+4183:/Users/runner/work/Testing/Testing/darwin-xnu-build/dtrace/dtrace.xcodeproj: ctfdump: ld: warning: object file (/Users/runner/work/Testing/Testing/darwin-xnu-build/build/dtrace.obj/UninstalledProducts/macosx/libelf.a[arm64][23](xlate64.o)) was built for newer 'macOS' version (26.5) than being l
+4184:/Users/runner/work/Testing/Testing/darwin-xnu-build/dtrace/dtrace.xcodeproj: ctfdump: ld: warning: object file (/Users/runner/work/Testing/Testing/darwin-xnu-build/build/dtrace.obj/dtrace.build/Release/ctfdump.build/Objects-normal/arm64/ctfdump_lto.o) was built for newer 'macOS' version (26.5) 
+4185-
+4186-CreateUniversalBinary /Users/runner/work/Testing/Testing/darwin-xnu-build/fakeroot/usr/local/bin/ctfdump normal arm64\ x86_64 (in target 'ctfdump' from project 'dtrace')
+4187-    cd /Users/runner/work/Testing/Testing/darwin-xnu-build/dtrace
+--
+784278:In file included from /Users/runner/work/Testing/Testing/darwin-xnu-build/xnu/bsd/net/classq/if_classq.h:  152 | typedef long      t __attribute__((un              __daATCH(kfree_type,36rwin_ssize_t;       /* byte count or error:
+784279-In file included from /Users/runner/work/Testing/Testing/darwin-xnu-build/xnu/bsd/net/classq/classq.h:152:
+784280-In file included from /Users/runner/work/Testing/Testing/darwin-xnu-build/xnu/bsd/sys/sysctl.h:1079:
+784281-In file included from /Users/runner/work/Testing/Testing/darwin-xnu-build/xnu/bsd/sys/proc_internal.h:78:
+--
+796530: 2492 |         } __Reply__task_register_dyld: warning: identifier '__kalloc_array_base' is reserved because it starts with '__' [-Wreserved-identifier]
+796531- 1303 | __kalloc_array_base(vm_address_t array)
+796532-      | ^
+796533-_image_infos_t __attribute__((unused));
+--
+2346558:/Users/runner/work/Testing/Testing/darwin-xnu-build/xnu/bsd/sys/signalvar.h:199:23: error: unexpected type name 'thread_t': expected identifier
+2346559-  199 | int setsigvec(proc_t, thread_t, int signum, struct __kern_sigaction *, boolean_t in_sigstart);
+2346560-      |                       ^
+2346561:/Users/runner/work/Testing/Testing/darwin-xnu-build/xnu/bsd/sys/signalvar.h:199:33: error: expected identifier
+2346562-  199 | int setsigvec(proc_t, thread_t, int signum, struct __kern_sigaction *, boolean_t in_sigstart);
+2346563-      |                                 ^
+2346564:/Users/runner/work/Testing/Testing/darwin-xnu-build/xnu/bsd/sys/signalvar.h:211:36: error: unexpected type name 'thread_t': expected identifier
+2346565-  211 | void    psignal_try_thread(proc_t, thread_t, int signum);
+2346566-      |                                    ^
+2346567:/Users/runner/work/Testing/Testing/darwin-xnu-build/xnu/bsd/sys/signalvar.h:211:46: error: expected identifier
+2346568-  211 | void    psignal_try_thread(proc_t, thread_t, int signum);
+2346569-      |                                              ^
+2346570:/Users/runner/work/Testing/Testing/darwin-xnu-build/xnu/bsd/sys/signalvar.h:212:48: error: unexpected type name 'thread_t': expected identifier
+2346571-  212 | void    psignal_try_thread_with_reason(proc_t, thread_t, int, struct os_reason*);
+2346572-      |                                                ^
+2346573:/Users/runner/work/Testing/Testing/darwin-xnu-build/xnu/bsd/sys/signalvar.h:212:58: error: expected identifier
+2346574-  212 | void    psignal_try_thread_with_reason(proc_t, thread_t, int, struct os_reason*);
+2346575-      |                                                          ^
+2346576:/Users/runner/work/Testing/Testing/darwin-xnu-build/xnu/bsd/sys/signalvar.h:213:55: error: unexpected type name 'thread_t': expected identifier
+2346577-  213 | void    psignal_try_thread_with_reason_locked(proc_t, thread_t, int, struct os_reason*);
+2346578-      |                                                       ^
+2346579:/Users/runner/work/Testing/Testing/darwin-xnu-build/xnu/bsd/sys/signalvar.h:213:65: error: expected identifier
+2346580-  213 | void    psignal_try_thread_with_reason_locked(proc_t, thread_t, int, struct os_reason*);
+2346581-      |                                                                 ^
+2346582:/Users/runner/work/Testing/Testing/darwin-xnu-build/xnu/bsd/sys/signalvar.h:214:44: error: unexpected type name 'thread_t': expected identifier
+2346583-  214 | void    psignal_thread_with_reason(proc_t, thread_t, int, struct os_reason*);
+2346584-      |                                            ^
+2346585:/Users/runner/work/Testing/Testing/darwin-xnu-build/xnu/bsd/sys/signalvar.h:214:54: error: expected identifier
+2346586-  214 | void    psignal_thread_with_reason(proc_t, thread_t, int, struct os_reason*);
+2346587-      |                                                      ^
+2346588:/Users/runner/work/Testing/Testing/darwin-xnu-build/xnu/bsd/sys/signalvar.h:220:25: error: unknown type name 'proc_t'
+2346589-  220 | int     thread_issignal(proc_t p, thread_t th, sigset_t mask);
+2346590-      |                         ^
+2346591:/Users/runner/work/Testing/Testing/darwin-xnu-build/xnu/bsd/sys/signalvar.h:223:35: error: unknown type name 'proc_t'
+2346592-  223 | void    psignal_vfork_with_reason(proc_t p, task_t new_task, thread_t thread,
+2346593-      |                                   ^
+2346594-workqueue_mark_exiting;
+--
+2349953:/Users/runner/work/Testing/Testing/darwin-xnu-build/xnu/bsd/sys/user.h:163:29: error: field has incomplete type 'struct ksyn_waitq_element'
+2349954-  163 |                 struct ksyn_waitq_element uus_kwe;       /* user for pthread synch */
+2349955-      |                                           ^
+2349956-In file included from /Users/runner/work/Testing/Testing/darwin-xnu-build/xnu/osfmk/vm/vm_init.c:69:
+--
+2350064:/Users/runner/work/Testing/Testing/darwin-xnu-build/xnu/bsd/pthread/hr_pt_qos.h:28:10: fatal error: 'sys/_pthread/_pthread_attr_t.h' file not found
+2350065-   28 | #include <sys/_pthread/_pthread_attr_t.h> /* pthread_attr_t */
+2350066-      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+2350067-6: warning: identifier '__vm_object_fault_info_unused_bits' is reserved because it starts with '__' [-Wreserved-identifier]
+--
+2352311:/Users/runner/work/Testing/Testing/darwin-xnu-build/xnu/bsd/pthread/hr_pt_synch.c:261:65: error: unknown type name 'ksyn_waitq_element_t'; did you mean 'ksyn_wait_queue_t'?
+2352312-  261 | ksyn_signal_thread(ks/Users/runner/work/Testing/Testing/darwin-xnu-build/xnu/osfmk/vm/vm_fault.c:2630:4: warning: identifier '__dtrace_a0' is reserved because it starts with '__' [-Wreserved-identifier]
+2352313-/Users/runner/work/Testing/Testing/darwin-xnu-build/xnu/osfmk/vm/vm_page_internal.h:1146:10: note: expanded from macro 'VM_PAGE_COUNT_AS_PAGEIN'
+2352314- mic_xchg
+--
+2352577:make[7]: *** [hr_pt_init.o] Error 1
+2352578-make[7]: *** Waiting for unfinished jobs....
+2352579-/Users/runner/work/Testing/Testing/darwin-xnu-build/xnu/osfmk/vm/vm_init.c:90:1: warning: identifier '__startup_TUNABLES_name_iokit_iomd_setownership_enabled' is reserved because it starts with '__' [-Wreserved-identifier]
+2352580-   90 | TUNABLE(bool, iokit_iomd_setownership_enabled,
+--
+2352617:/Users/runner/work/Testing/Testing/darwin-xnu-build/xnu/bsd/pthread/hr_pt_synch.c:264:56: error: unknown type name 'ksyn_waitq_element_t'; did you mean 'ksyn_wait_queue_t'?
+2352618-  264 | static kern_return_t ksyn_/Users/runner/work/Testing/Testing/darwin-xnu-build/xnu/bsd/pthread/pthread_shims.c:346:16: warning: variable 'kr' set but not used [-Wunused-but-set-variable]
+2352619-  346 |         kern_return_t kr;
+2352620-      |                       ^
+--
+2352629:/Users/runner/work/Testing/Testing/darwin-xnu-build/xnu/bsd/pthread/hr_pt_synch.c:269:62: error: unknown type name 'ksyn_waitq_element_t'; did you mean 'ksyn_wait_queue_t'?
+2352630-  269 | static int ksyn_queue_insert(ksyn_wait_queue_t kwq, int kqi, ksyn_waitq_element_t kwe, uint32_t mgen, int firstfit);
+2352631-      |                                                              ^~~~~~~~~~~~~~~~~~~~
+2352632-      |                                                              ksyn_wait_queue_t
+--
+2352637:/Users/runner/work/Testing/Testing/darwin-xnu-build/xnu/bsd/pthread/hr_pt_synch.c:270:76: error: unknown type name 'ksyn_waitq_element_t'; did you mean 'ksyn_wait_queue_t'?
+2352638-  270 | static void ksyn_queue_remove_item(ksyn_wait_queue_t kwq, ksyn_queue_t kq, ksyn_waitq_element_t kwe);
+2352639-      |                                                                            ^~~~~~~~~~~~~~~~~~~~
+2352640-      |                                                                            ksyn_wait_queue_t
+--
+2352649:/Users/runner/work/Testing/Testing/darwin-xnu-build/xnu/bsd/pthread/hr_pt_synch.c:280:8: error: unknown type name 'ksyn_waitq_element_t'; did you mean 'ksyn_wait_queue_t'?
+2352650-  280 | static ksyn_waitq_element_t ksyn_queue_find_cvpreposeq(ksyn_queue_t kq, uint32_t cgen);
+2352651-      |        ^~~~~~~~~~~~~~~~~~~~
+2352652-      |        ksyn_wait_queue_t
+--
+2352656:/Users/runner/work/Testing/Testing/darwin-xnu-build/xnu/bsd/pthread/hr_pt_synch.c:283:8: error: unknown type name 'ksyn_waitq_element_t'; did you mean 'ksyn_wait_queue_t'?
+2352657-  283 | static ksyn_waitq_element_t ksyn_queue_find_signalseq(ksyn_wait_queue_t kwq, ksyn_queue_t kq, uint32_t toseq, uint32_t lockseq);
+2352658-      |        ^~~~~~~~~~~~~~~~~~~~
+2352659-      |        ksyn_wait_queue_t
+--
+2352778:/Users/runner/work/Testing/Testing/darwin-xnu-build/xnu/bsd/pthread/hr_pt_support.c:183:26: error: use of undeclared identifier 'PTH_DEFAULT_STACKSIZE'
+----- last lines of the log -----
+      |           ^
+/Users/runner/work/Testing/Testing/darwin-xnu-build/build/xnu.obj/EXPORT_HDRS/osfmk/mach/mach_vm.h:1360:4: warning: identifier '__Reply__mach_vm_deferred_reclamation_buffer_resize_t' is reserved because it starts with '__' [-Wreserved-identifier]
+ 1360 |         } __Reply__mach_vm_deferred_reclamation_buffer_resize_t __attribute__((unused));
+      |           ^
+/Users/runner/work/Testing/Testing/darwin-xnu-build/build/xnu.obj/EXPORT_HDRS/osfmk/mach/mach_vm.h:1374:4: warning: identifier '__Reply__mach_vm_update_pointers_with_remote_tags_t' is reserved because it starts with '__' [-Wreserved-identifier]
+ 1374 |         } __Reply__mach_vm_update_pointers_with_remote_tags_t __attribute__((unused));
+      |           ^
+/Users/runner/work/Testing/Testing/darwin-xnu-build/build/xnu.obj/EXPORT_HDRS/osfmk/mach/mach_vm.h:1388:4: warning: identifier '__Reply__mach_vm_deferred_reclamation_buffer_query_t' is reserved because it starts with '__' [-Wreserved-identifier]
+ 1388 |         } __Reply__mach_vm_deferred_reclamation_buffer_query_t __attribute__((unused));
+      |           ^
+/Users/runner/work/Testing/Testing/darwin-xnu-build/build/xnu.obj/EXPORT_HDRS/osfmk/mach/mach_vm.h:1401:4: warning: identifier '__Reply__mach_vm_reallocate_t' is reserved because it starts with '__' [-Wreserved-identifier]
+ 1401 |         } __Reply__mach_vm_reallocate_t __attribute__((unused));
+      |           ^
+/Users/runner/work/Testing/Testing/darwin-xnu-build/build/xnu.obj/EXPORT_HDRS/osfmk/mach/mach_vm.h:1411:7: warning: identifier '__ReplyUnion__mach_vm_subsystem' is reserved because it starts with '__' [-Wreserved-identifier]
+ 1411 | union __ReplyUnion__mach_vm_subsystem {
+      |       ^
+/Users/runner/work/Testing/Testing/darwin-xnu-build/xnu/osfmk/x86_64/pmap.c:3172:11: warning: variable 'skip4' set but not used [-Wunused-but-set-variable]
+ 3172 |         uint64_t skip4 = 0, skip2 = 0;
+      |                  ^
+/Users/runner/work/Testing/Testing/darwin-xnu-build/xnu/osfmk/x86_64/pmap.c:3172:22: warning: variable 'skip2' set but not used [-Wunused-but-set-variable]
+ 3172 |         uint64_t skip4 = 0, skip2 = 0;
+      |                             ^
+329 warnings generated.
+337 warnings generated.
+328 warnings generated.
+637 warnings generated.
+602 warnings generated.
+377 warnings generated.
+for hib_file in bcopy.o bzero.o WKdmDecompress_new.o WKdmData_new.o hibernate_restore.o;		\
+	do	\
+                /Users/runner/work/Testing/Testing/darwin-xnu-build/build/xnu.obj/SETUP/setsegname/setsegname -n __HIB -o ${hib_file}__ ${hib_file} || exit 1; \
+                mv ${hib_file}__ ${hib_file} || exit 1; \
+	done
+[[1mx86_64       Mac[m] [1;35m LDFILELIST[m [3mosfmk[m
+for obj in gssd_mach.o lockd_mach.o kextd_mach.o UNDRequest.o UNDReplyServer.o KUNCUserNotifications.o kdp.o kern_stackshot.o kdp_common.o kdp_udp.o kdp_core.o user_core.o out_aea.o out_buffer.o out_disk.o out_lz4.o out_net.o out_progress_notify.o out_shmem.o out_zlib.o out_memory_backing_aware_buff
+		 echo /Users/runner/work/Testing/Testing/darwin-xnu-build/build/xnu.obj/RELEASE_X86_64/osfmk/RELEASE/${obj}; \
+	done > osfmk.filelist
+make -f /Users/runner/work/Testing/Testing/darwin-xnu-build/xnu/osfmk/Makefile CURRENT_KERNEL_CONFIG=RELEASE CURRENT_ARCH_CONFIG=X86_64 CURRENT_MACHINE_CONFIG=NONE CURRENT_BUILD_CONFIG=RELEASE^X86_64^NONE SOURCE=/Users/runner/work/Testing/Testing/darwin-xnu-build/xnu/osfmk/ RELATIVE_SOURCE_PATH=./os
+make[1]: *** [build_all_bootstrap_RELEASE^X86_64^NONE] Error 2
+make: *** [install] Error 2
