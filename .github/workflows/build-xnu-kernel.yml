@@ -4,7 +4,7 @@ on:
     paths: ['.github/workflows/build-xnu-kernel.yml']
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   kernel:
     runs-on: macos-26-intel
@@ -230,6 +230,16 @@ jobs:
           echo '----- last lines of the log -----' >> errors.txt
           tail -n 40 build.log | cut -c1-300 >> errors.txt
           cat errors.txt
+      - name: Save the errors in the repo (branch build-errors)
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir out && cp errors.txt out/ && cd out
+          git init -q -b build-errors
+          git add errors.txt
+          git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "Build errors from run $GITHUB_RUN_NUMBER"
+          git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" build-errors
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
