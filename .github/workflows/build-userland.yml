@@ -1,0 +1,54 @@
+name: build-userland
+on:
+  push:
+    paths: ['.github/workflows/build-userland.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  userland:
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    steps:
+      - name: Try to build each part
+        run: |
+          base=https://github.com/apple-oss-distributions
+          tag=$(git ls-remote --tags --refs $base/distribution-macOS 'macos-26*' | sed 's#.*/##' | sort -V | tail -1)
+          curl -fsSL "https://raw.githubusercontent.com/apple-oss-distributions/distribution-macOS/$tag/release.json" -o release.json
+          mkdir -p logs root
+          echo "| Part | Result | First error |" > summary.md
+          echo "|---|---|---|" >> summary.md
+          : > errors.txt
+          for p in xnu libplatform libpthread libmalloc Libc libclosure libdispatch dyld Libsystem; do
+            name=$p; [ $p = xnu ] && name=libsystem_kernel
+            t=$(python3 -c "import json,sys;print(next((x['tag'] for x in json.load(open('release.json'))['projects'] if x['project']==sys.argv[1]),''))" $p)
+            if [ -z "$t" ] || ! git clone -q --depth 1 --branch "$t" $base/$p src/$p; then
+              echo "| $name | not published | |" >> summary.md; continue
+            fi
+            if [ $p = xnu ]; then proj=src/xnu/libsyscall/Libsyscall.xcodeproj
+            else proj=$(ls -d src/$p/*.xcodeproj 2>/dev/null | head -1); fi
+            if [ -z "$proj" ]; then echo "| $name | no build project | |" >> summary.md; continue; fi
+            echo "=== $name"
+            if xcodebuild install -project "$proj" -sdk macosx ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO \
+                 CODE_SIGNING_ALLOWED=NO DSTROOT="$PWD/root" OBJROOT="$PWD/obj/$p" SYMROOT="$PWD/sym/$p" \
+                 > logs/$name.log 2>&1; then
+              echo "| $name | ✅ built | |" >> summary.md
+            else
+              first=$(grep -m1 -E 'error:' logs/$name.log | sed "s#$PWD/##g" | tr '|' ' ' | cut -c1-160)
+              echo "| $name | ❌ failed | $first |" >> summary.md
+              { echo "===== $name"; grep -E 'error:' logs/$name.log | sed "s#$PWD/##g" | sort -u | head -25 | cut -c1-300; } >> errors.txt
+            fi
+          done
+          cp summary.md errors-summary.md
+          cat summary.md >> "$GITHUB_STEP_SUMMARY"
+          cat summary.md
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: userland-result
+          path: |
+            errors-summary.md
+            errors.txt
+            root
+          if-no-files-found: warn
+          retention-days: 3
