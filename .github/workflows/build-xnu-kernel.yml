@@ -221,6 +221,8 @@ jobs:
           # 5. inside XNU, SYSCTL_INT registers itself; registering it again would panic at boot
           sub('hr_pt_support.c','sysctl_register_oid(&sysctl__kern_pthread_mutex_default_policy);','/* registered automatically inside XNU */')
           sub('hr_pt_support.c','#define __PTHREAD_EXPOSE_INTERNALS__ 1\n','#define __PTHREAD_EXPOSE_INTERNALS__ 1\n#include <mach/vm_statistics.h>\n')
+          # 6. VM_MAKE_TAG is not visible to this file inside XNU: write its value (tag << 24) directly
+          sub('hr_pt_support.c','VM_MAKE_TAG(VM_MEMORY_STACK)','((VM_MEMORY_STACK) << 24)')
           PYFIX2
       - name: Our change - treat a plain Intel kernel as "static"
         run: |
