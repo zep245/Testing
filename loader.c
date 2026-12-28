@@ -85,16 +85,33 @@ static void prop(const char *name, const void *data, u32 len) {
     tlen += (len + 3) & ~3u;
 }
 /* smallest device tree: / -> chosen (random-seed), efi -> platform (FSBFrequency) */
-static void build_tree(void) {
+static void build_tree(u64 rd, u64 rdsize) {
     uint8_t seed[64]; u64 fsb = 100000000, t = __builtin_ia32_rdtsc();
     for (int i = 0; i < 64; i++) { t = t * 6364136223846793005ULL + __builtin_ia32_rdtsc(); seed[i] = t >> 33; }
     node(1, 2); prop("name", "device-tree", 12);
-    node(2, 0); prop("name", "chosen", 7); prop("random-seed", seed, 64);
+    node(2, rdsize ? 1 : 0); prop("name", "chosen", 7); prop("random-seed", seed, 64);
+    if (rdsize) {                                   /* tell XNU where the RAM disk is */
+        u64 where[2] = { rd, rdsize };
+        node(2, 0); prop("name", "memory-map", 11); prop("RAMDisk", where, 16);
+    }
     node(1, 1); prop("name", "efi", 4);
     node(2, 0); prop("name", "platform", 9); prop("FSBFrequency", &fsb, 8);
 }
 
 static uint8_t efimap[65536];
+#define RD_MAX (16u << 20)
+static uint8_t *rd_data; static u64 rd_size;        /* RAM disk, if a 'ramdisk' file exists */
+static void read_ramdisk(systab *st, file *root) {
+    file *f; u64 mem = 0, n = RD_MAX;
+    status (*alloc)(int, int, u64, u64 *) = (void *)st->bs->f[2];
+    if (root->open(root, &f, u"ramdisk", 1, 0)) return;
+    if (alloc(0, 2, RD_MAX / 4096, &mem)) { print("No memory for RAM disk\n"); return; }
+    rd_data = (uint8_t *)mem;
+    for (u64 i = 0; i < RD_MAX; i++) rd_data[i] = 0;
+    if (f->read(f, &n, rd_data) || !n || n == RD_MAX) { print("Bad RAM disk\n"); return; }
+    rd_size = (n + 4095) & ~4095ULL;
+    print("RAM disk loaded, size "); hex(rd_size); print("\n");
+}
 
 /* XNU finds the ACPI tables (CPU list and more) through the EFI system table.
  * Give it a copy without runtime services, with a matching checksum. */
@@ -114,9 +131,10 @@ static void start_kernel(handle img, systab *st, u64 mem, u64 low, u64 high, u64
     u64 end = high - VBASE;                         /* physical end of the kernel */
     u64 args = (end + 4095) & ~4095ULL, dt = args + 4096, mm = dt + 4096;
     u64 est = mm + sizeof efimap;
-    u64 top = est + 4096;
+    u64 rd = est + 4096;
+    u64 top = rd + rd_size;
     if (low - VBASE != KBASE) { print("Unexpected kernel base\n"); return; }
-    build_tree();
+    build_tree(rd, rd_size);
 
     /* one temporary block: kernel image, then boot_args, device tree, memory map */
     status (*alloc)(int, int, u64, u64 *) = (void *)st->bs->f[2];
@@ -128,13 +146,16 @@ static void start_kernel(handle img, systab *st, u64 mem, u64 low, u64 high, u64
     for (u64 i = 0; i < high - low; i++) t[i] = ((uint8_t *)mem)[i];
     for (u32 i = 0; i < tlen; i++) t[dt - KBASE + i] = tree[i];
     copy_systab(t + (est - KBASE), st);
+    for (u64 i = 0; i < rd_size; i++) t[rd - KBASE + i] = rd_data[i];
     for (long i = 0; i < tramp_end - tramp_start; i++) ((uint8_t *)tr)[i] = tramp_start[i];
 
     uint8_t *a = t + (args - KBASE);                /* offsets follow pexpert/i386/boot.h */
     *(uint16_t *)(a + 2) = 2;                       /* Version */
     a[4] = 64;                                      /* efiMode */
     const char *cmd = "-v serial=3 debug=0x14e keepsyms=1 kt_fixed_zones=200";
-    for (int i = 0; cmd[i]; i++) a[8 + i] = cmd[i];
+    int len = 0;
+    for (; cmd[len]; len++) a[8 + len] = cmd[len];
+    if (rd_size) { const char *r = " rd=md0"; for (int i = 0; r[i]; i++) a[8 + len++] = r[i]; }
 
     print("Jumping to XNU...\n");
     u64 size, key, dsize; u32 ver;
@@ -226,6 +247,7 @@ static void show_kernel(handle img, systab *st) {
     image *me; fs *vol; file *root, *k;
     if (proto(img, &li, (void **)&me) || proto(me->device, &sf, (void **)&vol) ||
         vol->open_volume(vol, &root)) { print("Cannot open disk\n"); return; }
+    read_ramdisk(st, root);
     if (root->open(root, &k, u"kernel", 1, 0)) { print("File 'kernel' not found\n"); return; }
 
     u64 n = 32;
