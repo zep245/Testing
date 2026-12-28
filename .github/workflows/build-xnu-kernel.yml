@@ -189,6 +189,12 @@ jobs:
           change("bsd/kern/kern_trustcache.c",
                  "\ntrust_cache_runtime_init(void)\n{\n",
                  "\ntrust_cache_runtime_init(void)\n{\n\tvolatile int hr_test_skip = 1;\n\tif (hr_test_skip) {\n\t\treturn;\n\t}\n", times=3)   # the file has three versions of this function
+          # 3) RAM disk boot: switch on mockfs (the RAM disk itself is the first program)
+          change("config/MASTER.x86_64", "[ devfs fdesc config_dev_kmem", "[ devfs mockfs fdesc config_dev_kmem")
+          # 4) there is no IOMedia disk class yet (it lives in a separate kext): do not use it
+          change("iokit/Kernel/IOService.cpp",
+                 "iomediaClass = OSMetaClass::getMetaClassWithName(gIOMediaKey);\n\tassert(iomediaClass);",
+                 "iomediaClass = OSMetaClass::getMetaClassWithName(gIOMediaKey);\n\tif (!iomediaClass) {\n\t\treturn;\n\t}")
           PYFIX
       - name: Our pthread (Apple's published source)
         run: |
