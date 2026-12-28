@@ -10,6 +10,13 @@ jobs:
     runs-on: macos-26-intel
     timeout-minutes: 60
     steps:
+      - name: Add the files that were missing last time
+        run: |
+          # 1) BSD.xcconfig: Apple publishes it in CoreOSMakefiles
+          git clone -q --depth 1 https://github.com/apple-oss-distributions/CoreOSMakefiles.git cm
+          dir="$(xcode-select -p)/Makefiles/CoreOS/Xcode"
+          sudo mkdir -p "$dir"
+          sudo cp cm/Xcode/BSD.xcconfig "$dir/"
       - name: Try to build each part
         run: |
           base=https://github.com/apple-oss-distributions
@@ -30,6 +37,7 @@ jobs:
             if [ -z "$proj" ]; then echo "| $name | no build project | |" >> summary.md; continue; fi
             echo "=== $name"
             if xcodebuild install -project "$proj" -sdk macosx ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO \
+                 OTHER_CFLAGS="\$(inherited) -idirafter $PWD/src/libplatform/private -idirafter $PWD/src/libplatform/include -idirafter $PWD/src/libdispatch -idirafter $PWD/src/xnu/libkern" \
                  CODE_SIGNING_ALLOWED=NO DSTROOT="$PWD/root" OBJROOT="$PWD/obj/$p" SYMROOT="$PWD/sym/$p" \
                  > logs/$name.log 2>&1; then
               echo "| $name | ✅ built | |" >> summary.md
