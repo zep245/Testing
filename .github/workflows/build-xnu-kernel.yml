@@ -195,6 +195,9 @@ jobs:
           change("iokit/Kernel/IOService.cpp",
                  "iomediaClass = OSMetaClass::getMetaClassWithName(gIOMediaKey);\n\tassert(iomediaClass);",
                  "iomediaClass = OSMetaClass::getMetaClassWithName(gIOMediaKey);\n\tif (!iomediaClass) {\n\t\treturn;\n\t}")
+          # 5) bug in mockfs: mockfs_fsnode_t is a pointer type, so XNU would allocate only 8 bytes
+          for old in ("kalloc_type(mockfs_fsnode_t,", "kfree_type(mockfs_fsnode_t,"):
+              change("bsd/miscfs/mockfs/mockfs_fsnode.c", old, old.replace("mockfs_fsnode_t", "struct mockfs_fsnode"))
           PYFIX
       - name: Our pthread (Apple's published source)
         run: |
