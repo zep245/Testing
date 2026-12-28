@@ -11,6 +11,51 @@ mformat -i out/disk.img -F ::
 mmd -i out/disk.img ::/EFI ::/EFI/BOOT
 mcopy -i out/disk.img out/BOOTX64.EFI ::/EFI/BOOT/
 mcopy -i out/disk.img "$1" ::/kernel
+
+# our first program. XNU runs the RAM disk itself as /sbin/launchd (mockfs)
+cat > out/init.s <<'ASM'
+.text
+    movl $0x2000005, %eax        # open("/dev/console", read+write)
+    leaq path(%rip), %rdi
+    movl $2, %esi
+    xorl %edx, %edx
+    syscall
+    movq %rax, %rdi
+    movl $0x2000004, %eax        # write(console, message, length)
+    leaq msg(%rip), %rsi
+    movl $(end - msg), %edx
+    syscall
+wait:
+    movl $0x200005d, %eax        # select() with nothing to wait for: sleep forever
+    xorl %edi, %edi
+    xorl %esi, %esi
+    xorl %edx, %edx
+    xorl %r10d, %r10d
+    xorl %r8d, %r8d
+    syscall
+    jmp wait
+path: .asciz "/dev/console"
+msg:  .ascii "\n*** Hello from Hackintosh Reborn userland! ***\n\n"
+end:
+ASM
+clang -target x86_64-linux-gnu -c out/init.s -o out/init.o
+objcopy -O binary -j .text out/init.o out/init.bin
+python3 - <<'PY'
+import struct
+code = open("out/init.bin", "rb").read()
+base = 0x100000000
+def segment(name, addr, vsize, off, fsize, prot):
+    return struct.pack("<II16sQQQQIIII", 0x19, 72, name, addr, vsize, off, fsize, prot, prot, 0, 0)
+regs = [0] * 21
+cmds_len = 72 * 2 + 184
+start = 32 + cmds_len
+regs[16] = base + start
+cmds = (segment(b"__PAGEZERO", 0, base, 0, 0, 0) + segment(b"__TEXT", base, 4096, 0, 4096, 5)
+        + struct.pack("<IIII21Q", 5, 184, 4, 42, *regs))
+image = struct.pack("<8I", 0xfeedfacf, 0x01000007, 3, 2, 3, len(cmds), 1, 0) + cmds + code
+open("out/ramdisk", "wb").write(image.ljust(4096, b"\0"))
+PY
+mcopy -i out/disk.img out/ramdisk ::/ramdisk
 cp /usr/share/OVMF/OVMF_VARS_4M.fd out/vars.fd
 cat > out/where.py <<'PY'
 # After 45 s, ask the virtual CPU where it is and turn addresses into kernel function names.
