@@ -198,6 +198,11 @@ jobs:
           # 5) bug in mockfs: mockfs_fsnode_t is a pointer type, so XNU would allocate only 8 bytes
           for old in ("kalloc_type(mockfs_fsnode_t,", "kfree_type(mockfs_fsnode_t,"):
               change("bsd/miscfs/mockfs/mockfs_fsnode.c", old, old.replace("mockfs_fsnode_t", "struct mockfs_fsnode"))
+          # 6) mockfs keeps only 32 bits of the RAM disk address: put the upper half back (Intel)
+          change("bsd/miscfs/mockfs/mockfs_fsnode.c", "(mockfs_mnt->mockfs_memdev_base << PAGE_SHIFT)",
+                 "(0xffffff8000000000ULL | (uint32_t)(mockfs_mnt->mockfs_memdev_base << PAGE_SHIFT))")
+          # 7) TEST ONLY: the security kext (AMFI) is missing, so no program has any entitlement
+          change("iokit/bsddev/IOKitBSDInit.cpp", "if (proc == NULL) {", "if (proc == NULL || amfi == NULL) {", times=5)
           PYFIX
       - name: Our pthread (Apple's published source)
         run: |
