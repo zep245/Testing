@@ -187,6 +187,18 @@ jobs:
                   addresses(a.patches, new, ref, context)
                   caves("27", ref)
                   caves("tahoe", new)
+                  want = bytes.fromhex("554889e54157415641554154534883ec384c8b5718")
+                  for n in (len(want), 17):
+                      sites = [to_va(new[1], o) for _v, off, size in new[1] for o in hits(new[0], want[:n], off, off + size)]
+                      for site in sites:
+                          o = to_off(new[1], site)
+                          print(f"LOCATOR    {site:#x} matches {n} bytes")
+                          context.append({"va": site, "why": "LOCATOR", "state": "HOOK", "ref": None,
+                                          "new": (site, "locator", new[0][o:o + 0x600].hex())})
+                      if sites:
+                          break
+                  else:
+                      print("LOCATOR    no match")
                   for _, symbol in new[2]:
                       if re.match(r"_vm_map_(enter|locate|find|store_find)", symbol):
                           context.append({"va": 0, "why": symbol, "state": "HOOK", "ref": None,
