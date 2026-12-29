@@ -12,48 +12,62 @@ mmd -i out/disk.img ::/EFI ::/EFI/BOOT
 mcopy -i out/disk.img out/BOOTX64.EFI ::/EFI/BOOT/
 mcopy -i out/disk.img "$1" ::/kernel
 
-# our first program. XNU runs the RAM disk itself as /sbin/launchd (mockfs)
-cat > out/init.s <<'ASM'
-.text
-    movl $0x2000005, %eax        # open("/dev/console", read+write)
-    leaq path(%rip), %rdi
-    movl $2, %esi
-    xorl %edx, %edx
-    syscall
-    movq %rax, %rdi
-    movl $0x2000004, %eax        # write(console, message, length)
-    leaq msg(%rip), %rsi
-    movl $(end - msg), %edx
-    syscall
-wait:
-    movl $0x200005d, %eax        # select() with nothing to wait for: sleep forever
-    xorl %edi, %edi
-    xorl %esi, %esi
-    xorl %edx, %edx
-    xorl %r10d, %r10d
-    xorl %r8d, %r8d
-    syscall
-    jmp wait
-path: .asciz "/dev/console"
-msg:  .ascii "\n*** Hello from Hackintosh Reborn userland! ***\n\n"
-end:
-ASM
-clang -target x86_64-linux-gnu -c out/init.s -o out/init.o
-objcopy -O binary -j .text out/init.o out/init.bin
+# our first program: a tiny shell. XNU runs the RAM disk itself as /sbin/launchd (mockfs)
+cat > out/shell.c <<'C'
+/* Hackintosh Reborn shell: one static program, no libSystem, no dyld */
+typedef unsigned long size_t;
+static long sys(long n, long a, long b, long c) {
+    long r; unsigned char failed;
+    register long r10 __asm__("r10") = 0;
+    __asm__ volatile("syscall; setc %1" : "=a"(r), "=qm"(failed), "+d"(c)
+                     : "a"(0x2000000 | n), "D"(a), "S"(b), "r"(r10) : "rcx", "r11", "r8", "r9", "memory");
+    return failed ? -r : r;
+}
+static void say_to(long con, const char *s) { size_t n = 0; while (s[n]) n++; sys(4, con, (long)s, n); }
+static int is(const char *a, const char *b) { while (*a && *a == *b) a++, b++; return *a == *b; }
+
+__attribute__((section(".text.start"), force_align_arg_pointer, noreturn)) void _start(void) {
+    char line[128];
+#define say(s) say_to(con, s)
+    long con = sys(5, (long)"/dev/console", 2, 0);              /* open, read+write */
+    say("\n*** Hello from Hackintosh Reborn userland! ***\nType 'help' for commands.\n\n");
+    for (;;) {
+        say("reborn> ");
+        long n = sys(3, con, (long)line, sizeof line - 1);  /* read one line */
+        if (n <= 0) continue;
+        while (n && (line[n - 1] == '\n' || line[n - 1] == '\r')) n--;
+        line[n] = 0;
+        if (!n) continue;
+        if (is(line, "help"))        say("commands: help, about, echo <text>, reboot\n");
+        else if (is(line, "about"))  say("Hackintosh Reborn: our own boot loader, XNU kernel and shell\n");
+        else if (line[0] == 'e' && line[1] == 'c' && line[2] == 'h' && line[3] == 'o' && line[4] == ' ') {
+            say(line + 5); say("\n");
+        } else if (is(line, "reboot")) { say("rebooting...\n"); sys(55, 0, 0, 0); say("reboot failed\n"); }
+        else { say("unknown command: "); say(line); say("\n"); }
+    }
+}
+C
+cat > out/shell.ld <<'LD'
+SECTIONS { . = 0x100000000 + 0x200; .text : { *(.text.start) *(.text*) *(.rodata*) } /DISCARD/ : { *(.note*) *(.comment) *(.eh_frame) } }
+LD
+clang -target x86_64-linux-gnu -ffreestanding -fno-pic -mcmodel=large -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -O1 -Wall -c out/shell.c -o out/shell.o
+ld -m elf_x86_64 -T out/shell.ld -e _start out/shell.o -o out/shell.elf
+objcopy -O binary out/shell.elf out/shell.bin
 python3 - <<'PY'
 import struct
-code = open("out/init.bin", "rb").read()
+code = open("out/shell.bin", "rb").read()
 base = 0x100000000
+start = 0x200                                # code starts here (same as in shell.ld)
+size = (start + len(code) + 4095) // 4096 * 4096
 def segment(name, addr, vsize, off, fsize, prot):
     return struct.pack("<II16sQQQQIIII", 0x19, 72, name, addr, vsize, off, fsize, prot, prot, 0, 0)
 regs = [0] * 21
-cmds_len = 72 * 2 + 184
-start = 32 + cmds_len
-regs[16] = base + start
-cmds = (segment(b"__PAGEZERO", 0, base, 0, 0, 0) + segment(b"__TEXT", base, 4096, 0, 4096, 5)
+regs[16] = base + start                      # first instruction
+cmds = (segment(b"__PAGEZERO", 0, base, 0, 0, 0) + segment(b"__TEXT", base, size, 0, size, 5)
         + struct.pack("<IIII21Q", 5, 184, 4, 42, *regs))
-image = struct.pack("<8I", 0xfeedfacf, 0x01000007, 3, 2, 3, len(cmds), 1, 0) + cmds + code
-open("out/ramdisk", "wb").write(image.ljust(4096, b"\0"))
+header = struct.pack("<8I", 0xfeedfacf, 0x01000007, 3, 2, 3, len(cmds), 1, 0) + cmds
+image = header.ljust(start, b"\0") + code
+open("out/ramdisk", "wb").write(image.ljust(size, b"\0"))
 PY
 mcopy -i out/disk.img out/ramdisk ::/ramdisk
 cp /usr/share/OVMF/OVMF_VARS_4M.fd out/vars.fd
@@ -61,7 +75,25 @@ cat > out/where.py <<'PY'
 # After 45 s, ask the virtual CPU where it is and turn addresses into kernel function names.
 import socket, time, re, struct, bisect, sys
 VBASE = 0xffffff8000000000
-time.sleep(45)
+# the serial line: record everything, and type commands when the shell asks
+ser = socket.socket(socket.AF_UNIX)
+for _ in range(50):
+    try: ser.connect("out/ser.sock"); break
+    except OSError: time.sleep(0.2)
+ser.settimeout(1)
+commands = ["help", "about", "echo it works", "reboot"]
+seen = b""; asked = 0; end = time.time() + 120
+with open("out/serial.log", "wb") as log:
+    while time.time() < end:
+        try: chunk = ser.recv(4096)
+        except socket.timeout: continue
+        if not chunk: break
+        log.write(chunk); log.flush(); seen += chunk
+        if seen.count(b"reborn> ") > asked and commands:
+            asked += 1; time.sleep(1)
+            for ch in commands.pop(0) + "\n":
+                ser.sendall(ch.encode()); time.sleep(0.05)
+        if b"rebooting..." in seen: end = min(end, time.time() + 8)
 s = socket.socket(socket.AF_UNIX); s.connect("out/mon.sock"); s.settimeout(3)
 def ask(cmd):
     s.sendall((cmd + "\n").encode()); time.sleep(1); got = b""
@@ -130,9 +162,9 @@ for w in re.findall(r"0x([0-9a-f]{16})", ask("x/600gx $sp")):
             if x: print("  ", repr(x.group(0)[:-1].decode()))
 s.sendall(b"quit\n")
 PY
-rm -f out/mon.sock
+rm -f out/mon.sock out/ser.sock out/serial.log
 qemu-system-x86_64 -machine q35 -m 2G -cpu Penryn,vendor=GenuineIntel -display none \
-  -no-reboot -no-shutdown -d int,cpu_reset -D out/qemu.log -serial file:out/serial.log -monitor unix:out/mon.sock,server,nowait -net none \
+  -no-reboot -no-shutdown -d int,cpu_reset -D out/qemu.log -serial unix:out/ser.sock,server=on,wait=on -monitor unix:out/mon.sock,server,nowait -net none \
   -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
   -drive if=pflash,format=raw,file=out/vars.fd \
   -drive format=raw,file=out/disk.img &
@@ -141,4 +173,4 @@ python3 out/where.py "$1" > out/where.log 2>&1 || true
 kill $qpid 2>/dev/null || true
 cat out/where.log >> out/serial.log
 cat out/serial.log
-grep -aq "Jumping to XNU" out/serial.log
+grep -aq "reborn> " out/serial.log
