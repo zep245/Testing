@@ -150,6 +150,22 @@ jobs:
                                   "new": function(new, name=symbol) if old else None})
 
 
+          def caves(label, image):
+              """Runs of zero bytes in executable segments: possible room for the loader's inserted code."""
+              data, segs, _ = image
+              pos = 32
+              for _i in range(struct.unpack_from("<I", data, 16)[0]):
+                  cmd, size = struct.unpack_from("<2I", data, pos)
+                  if cmd == 0x19:
+                      seg = data[pos + 8:pos + 24].rstrip(b"\0").decode()
+                      va, vsize, off, fsize = struct.unpack_from("<4Q", data, pos + 24)
+                      prot = struct.unpack_from("<I", data, pos + 60)[0]
+                      if fsize and prot & 4:
+                          for m in re.finditer(rb"\x00{256,}", data[off:off + fsize]):
+                              print(f"CAVE {label} {seg} {va + m.start():#x} length {m.end() - m.start():#x}")
+                  pos += size
+
+
           def main():
               ap = argparse.ArgumentParser(description=__doc__)
               ap.add_argument("kernel")
@@ -169,6 +185,13 @@ jobs:
               print(count)
               if ref:
                   addresses(a.patches, new, ref, context)
+                  caves("27", ref)
+                  caves("tahoe", new)
+                  for _, symbol in new[2]:
+                      if re.match(r"_vm_map_(enter|locate|find|store_find)", symbol):
+                          context.append({"va": 0, "why": symbol, "state": "HOOK", "ref": None,
+                                          "new": function(new, name=symbol)})
+                          print(f"HOOK       {symbol}")
               if context:
                   with gzip.open("context.json.gz", "wt") as f:
                       json.dump(context, f)
