@@ -20,7 +20,7 @@ jobs:
             python find_patches.py TAHOE_KERNEL [--ref KERNEL_273] [--patches patches_273.rs]
 
           With --ref, each site is looked up inside the same function in both kernels, which is far more reliable."""
-          import argparse, bisect, re, struct
+          import argparse, bisect, gzip, json, re, struct
 
 
           def load(path):
@@ -104,6 +104,12 @@ jobs:
                       found = hits(data, raw, a, b + 1 if b is not None else a + 0x4000) if a is not None else []
                       if len(found) == 1:
                           return "FOUND", to_va(segs, found[0]), f"in {name}"
+                      rend = next((v for v, _ in rsyms if v > start), start + 0x4000)
+                      ra = to_off(ref[1], start)
+                      old = hits(ref[0], raw, ra, ra + rend - start)
+                      if found and len(found) == len(old) and at in old and len(found) < 20:
+                          k = old.index(at)
+                          return "ORDINAL", to_va(segs, found[k]), f"match {k + 1} of {len(found)} in {name}; check the disassembly"
                       return ("AMBIGUOUS" if found else "CHANGED"), None, f"{len(found)} matches in {name}"
               if len(raw) < 8:
                   return "MANUAL", None, "bytes too short to search alone; use --ref"
@@ -113,6 +119,23 @@ jobs:
               return ("AMBIGUOUS" if found else "CHANGED"), None, f"{len(found)} matches"
 
 
+          def function(image, va=None, name=None):
+              """(start, name, bytes as hex) of the function holding va, or called name."""
+              data, segs, syms = image
+              if name is None:
+                  i = bisect.bisect_right(syms, (va, "\uffff")) - 1
+                  if i < 0:
+                      return None
+                  start, name = syms[i]
+              else:
+                  start = next((v for v, n in syms if n == name), None)
+              off = to_off(segs, start) if start is not None else None
+              if off is None:
+                  return None
+              end = next((v for v, _ in syms if v > start), start + 0x4000)
+              return start, name, data[off:off + min(end - start, 0x6000)].hex()
+
+
           def main():
               ap = argparse.ArgumentParser(description=__doc__)
               ap.add_argument("kernel")
@@ -120,12 +143,19 @@ jobs:
               ap.add_argument("--patches", default="patches_273.rs")
               a = ap.parse_args()
               new, ref = load(a.kernel), load(a.ref) if a.ref else None
-              count = {}
+              count, context = {}, []
               for va, raw, why in patches(a.patches):
                   state, at, note = find(va, raw, new, ref)
                   count[state] = count.get(state, 0) + 1
+                  if ref and state not in ("FOUND", "MANUAL"):
+                      old = function(ref, va=va)
+                      context.append({"va": va, "why": why, "state": state, "ref": old,
+                                      "new": function(new, name=old[1]) if old else None})
                   print(f"{state:10} {va:#x} -> {f'{at:#x}' if at else '-':20} {why} ({note})")
               print(count)
+              if context:
+                  with gzip.open("context.json.gz", "wt") as f:
+                      json.dump(context, f)
 
 
           if __name__ == "__main__":
@@ -152,4 +182,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: tahoe-patch-report
-          path: report.txt
+          path: |
+            report.txt
+            context.json.gz
