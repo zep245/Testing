@@ -1,0 +1,310 @@
+name: Tahoe loader compile check
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Get Anathema (MIT)
+        run: |
+          git init -q .
+          git fetch -q --depth 1 https://github.com/summythq/anathema 0e9a098de2d8cb8637d6bbf3eacdc53ec49b4d5d
+          git checkout -q FETCH_HEAD
+      - name: Add the Tahoe patch table
+        run: |
+          cat > crates/anathema-xboot/src/patches_tahoe.rs <<'RSEOF'
+          use crate::patches::Patch;
+
+          // DRAFT for xnu-12377.161.15.701.48 (25G342). Not compiled, not booted. The 27.3 table is unchanged.
+          // CHECK relative jump: 0xffffff8000a81efa
+          // TODO: cpuid_set_cpufamily: force PENRYN (amd_vanilla)
+          // TODO: platform uuid: publish it as soon as it is made. normally only the nvram driver publishes it, there 
+          // TODO: platform uuid: make it before iokit matching starts. nothing in the kernel calls ConfigureIOKit, so 
+          // TODO: security.mac.lockdown_mode_state_public sysctl handler: the same wait, inlined. os_lockdown_mode_ena
+          // TODO: necp_drop_management_level: 0, so programs without the management entitlement can use the network
+          // TODO: early vm entry
+          // TODO: early pv repair hook
+          pub const TAHOE: &[Patch] = &[
+              Patch {
+                  va: 0xffffff80003d4f3e,
+                  expect: &[0x0f, 0x85, 0x04, 0x03, 0x00, 0x00],
+                  replace: &[0x90, 0x90, 0x90, 0x90, 0x90, 0x90],
+                  why: "cpuid_set_info vendor check",
+              },
+              Patch {
+                  va: 0xffffff80003d5c17,
+                  expect: &[0x8b, 0x5d, 0xbc, 0x85, 0xdb, 0x75, 0x0b, 0x8b, 0x5d, 0xb8, 0x85, 0xdb],
+                  replace: &[0xbb, 0x40, 0x00, 0x00, 0x00, 0xeb, 0x0b, 0x90, 0x90, 0x90, 0x90, 0x90],
+                  why: "cpuid cache line size fallback",
+              },
+              Patch {
+                  va: 0xffffff80003d54b0,
+                  expect: &[0x55],
+                  replace: &[0xc3],
+                  why: "cpuid mitigation setup uses intel only tsx/spec ctrl msrs, return at once",
+              },
+              Patch {
+                  va: 0xffffff800040b070,
+                  expect: &[0x55],
+                  replace: &[0xc3],
+                  why: "xcpm_bootstrap: intel xcpm power management (rapl, hwp, tsc deadline msrs) does not exist on amd, return at once",
+              },
+              Patch {
+                  va: 0xffffff800040bb60,
+                  expect: &[0x55],
+                  replace: &[0xc3],
+                  why: "xcpm_init: intel xcpm power management (rapl, hwp, tsc deadline msrs) does not exist on amd, return at once",
+              },
+              Patch {
+                  va: 0xffffff80003f0d19,
+                  expect: &[0xb9, 0x98, 0x01, 0x00, 0x00, 0x0f, 0x32],
+                  replace: &[0x31, 0xc0, 0x31, 0xd2, 0x90, 0x90, 0x90],
+                  why: "tsc_init: rdmsr 0x198 is intel only and faults on amd, return zero (tsc ratio is patched in separately)",
+              },
+              Patch {
+                  va: 0xffffff80003f0d55,
+                  expect: &[0xb9, 0x94, 0x01, 0x00, 0x00, 0x0f, 0x32],
+                  replace: &[0x31, 0xc0, 0x31, 0xd2, 0x90, 0x90, 0x90],
+                  why: "tsc_init: rdmsr 0x194 is intel only and faults on amd, return zero (tsc ratio is patched in separately)",
+              },
+              Patch {
+                  va: 0xffffff80003f0d5e,
+                  expect: &[0xb9, 0xce, 0x00, 0x00, 0x00, 0x0f, 0x32],
+                  replace: &[0x31, 0xc0, 0x31, 0xd2, 0x90, 0x90, 0x90],
+                  why: "tsc_init: rdmsr 0xce is intel only and faults on amd, return zero (tsc ratio is patched in separately)",
+              },
+              Patch {
+                  va: 0xffffff80003d2c74,
+                  expect: &[0x0f, 0x30],
+                  replace: &[0x66, 0x90],
+                  why: "cpu_syscall_init: wrmsr 0x174 SYSENTER_CS faults on amd (64 bit sysenter address), unused on x86_64",
+              },
+              Patch {
+                  va: 0xffffff80003d2cae,
+                  expect: &[0x0f, 0x30],
+                  replace: &[0x66, 0x90],
+                  why: "cpu_syscall_init: wrmsr 0x176 SYSENTER_EIP faults on amd (64 bit sysenter address), unused on x86_64",
+              },
+              Patch {
+                  va: 0xffffff80003d2ccb,
+                  expect: &[0x0f, 0x30],
+                  replace: &[0x66, 0x90],
+                  why: "cpu_syscall_init: wrmsr 0x175 SYSENTER_ESP faults on amd (64 bit sysenter address), unused on x86_64",
+              },
+              Patch {
+                  va: 0xffffff80003f15fc,
+                  expect: &[0xb9, 0xa0, 0x01, 0x00, 0x00, 0x0f, 0x32],
+                  replace: &[0x66, 0x90, 0x66, 0x90, 0x66, 0x90, 0x90],
+                  why: "commpage_populate: remove rdmsr 0x1a0 (amd_vanilla)",
+              },
+              Patch {
+                  va: 0xffffff80003d5c93,
+                  expect: &[0xb8, 0x04, 0x00, 0x00, 0x00, 0x44, 0x89, 0xf1, 0x44, 0x89],
+                  replace: &[0xb8, 0x1d, 0x00, 0x00, 0x80, 0x44, 0x89, 0xf1, 0x44, 0x89],
+                  why: "cpuid_set_cache_info: use leaf 0x8000001d instead of 4 (amd_vanilla)",
+              },
+              Patch {
+                  va: 0xffffff80003d4175,
+                  expect: &[0xb9, 0x8b, 0x00, 0x00, 0x00, 0x31, 0xc0, 0x31, 0xd2, 0x0f, 0x30],
+                  replace: &[0x66, 0x90, 0x66, 0x90, 0x66, 0x90, 0x66, 0x90, 0x66, 0x90, 0x90],
+                  why: "cpuid_set_generic_info: remove wrmsr 0x8b (amd_vanilla)",
+              },
+              Patch {
+                  va: 0xffffff80003d41bd,
+                  expect: &[0xb9, 0x8b, 0x00, 0x00, 0x00, 0x0f, 0x32],
+                  replace: &[0xba, 0xba, 0x00, 0x00, 0x00, 0x66, 0x90],
+                  why: "cpuid_set_generic_info: rdmsr 0x8b -> constant (amd_vanilla)",
+              },
+              Patch {
+                  va: 0xffffff80003d4235,
+                  expect: &[0xb9, 0x17, 0x00, 0x00, 0x00, 0x0f, 0x32, 0xc1, 0xea, 0x12, 0x80, 0xe2, 0x07],
+                  replace: &[0xb2, 0x01, 0x66, 0x0f, 0x1f, 0x84, 0x00, 0x00, 0x00, 0x00, 0x00, 0x66, 0x90],
+                  why: "cpuid_set_generic_info: platform id flag = 1 (amd_vanilla)",
+              },
+              Patch {
+                  va: 0xffffff80003d4574,
+                  expect: &[0x00, 0x05, 0x0f, 0x82],
+                  replace: &[0x00, 0x00, 0x0f, 0x82],
+                  why: "cpuid_set_generic_info: allow leaf 7 (amd_vanilla)",
+              },
+              Patch {
+                  va: 0xffffff80003dfb14,
+                  expect: &[0xb9, 0x99, 0x01, 0x00, 0x00, 0x0f, 0x32, 0x48, 0xc1, 0xe2, 0x20, 0x89, 0xc6, 0x48, 0x09, 0xd6, 0xb9, 0x98, 0x01, 0x00, 0x00, 0x0f, 0x32, 0x48, 0xc1, 0xe2, 0x20, 0x89, 0xc0, 0x48, 0x09, 0xc2, 0xbf, 0x58, 0x02, 0x31, 0x05, 0x31, 0xc9, 0x45, 0x31, 0xc0],
+                  replace: &[0x66, 0x0f, 0x1f, 0x84, 0x00, 0x00, 0x00, 0x00, 0x00, 0x66, 0x0f, 0x1f, 0x84, 0x00, 0x00, 0x00, 0x00, 0x00, 0x66, 0x0f, 0x1f, 0x84, 0x00, 0x00, 0x00, 0x00, 0x00, 0x66, 0x0f, 0x1f, 0x84, 0x00, 0x00, 0x00, 0x00, 0x00, 0x66, 0x0f, 0x1f, 0x44, 0x00, 0x00],
+                  why: "i386_vm_init: remove 3 rdmsr (amd_vanilla)",
+              },
+              Patch {
+                  va: 0xffffff8000ac963b,
+                  expect: &[0xb9, 0x99, 0x01, 0x00, 0x00, 0x0f, 0x32, 0x48, 0xc1, 0xe2, 0x20, 0x89, 0xc6, 0x48, 0x09, 0xd6, 0xb9, 0x98, 0x01, 0x00, 0x00, 0x0f, 0x32, 0x48, 0xc1, 0xe2, 0x20, 0x89, 0xc0, 0x48, 0x09, 0xc2, 0xbf, 0x58, 0x02, 0x31, 0x05, 0x31, 0xc9, 0x45, 0x31, 0xc0],
+                  replace: &[0x66, 0x0f, 0x1f, 0x84, 0x00, 0x00, 0x00, 0x00, 0x00, 0x66, 0x0f, 0x1f, 0x84, 0x00, 0x00, 0x00, 0x00, 0x00, 0x66, 0x0f, 0x1f, 0x84, 0x00, 0x00, 0x00, 0x00, 0x00, 0x66, 0x0f, 0x1f, 0x84, 0x00, 0x00, 0x00, 0x00, 0x00, 0x66, 0x0f, 0x1f, 0x44, 0x00, 0x00],
+                  why: "i386_init: remove 3 rdmsr (amd_vanilla)",
+              },
+              Patch {
+                  va: 0xffffff8000ac9b09,
+                  expect: &[0xb9, 0x99, 0x01, 0x00, 0x00, 0x0f, 0x32, 0x48, 0xc1, 0xe2, 0x20, 0x89, 0xc6, 0x48, 0x09, 0xd6, 0xb9, 0x98, 0x01, 0x00, 0x00, 0x0f, 0x32, 0x48, 0xc1, 0xe2, 0x20, 0x89, 0xc0, 0x48, 0x09, 0xc2, 0xbf, 0x58, 0x02, 0x31, 0x05, 0x31, 0xc9, 0x45, 0x31, 0xc0],
+                  replace: &[0x66, 0x0f, 0x1f, 0x84, 0x00, 0x00, 0x00, 0x00, 0x00, 0x66, 0x0f, 0x1f, 0x84, 0x00, 0x00, 0x00, 0x00, 0x00, 0x66, 0x0f, 0x1f, 0x84, 0x00, 0x00, 0x00, 0x00, 0x00, 0x66, 0x0f, 0x1f, 0x84, 0x00, 0x00, 0x00, 0x00, 0x00, 0x66, 0x0f, 0x1f, 0x44, 0x00, 0x00],
+                  why: "i386_init: remove 3 rdmsr #2 (amd_vanilla)",
+              },
+              Patch {
+                  va: 0xffffff80003f59da,
+                  expect: &[0x25, 0xfc, 0x00, 0x00, 0x00, 0x83, 0xf8, 0x13],
+                  replace: &[0x25, 0xfc, 0x00, 0x00, 0x00, 0x0f, 0x1f, 0x00],
+                  why: "remove version check and panic (amd_vanilla)",
+              },
+              Patch {
+                  va: 0xffffff80003fd23c,
+                  expect: &[0x89, 0xc0, 0x81, 0xe2, 0xff, 0xff, 0x00, 0xff, 0x81, 0xca, 0x00, 0x00, 0x01, 0x00, 0x0f, 0x30],
+                  replace: &[0x89, 0xc0, 0xb8, 0x06, 0x01, 0x07, 0x00, 0xba, 0x06, 0x01, 0x07, 0x00, 0x0f, 0x30, 0x90, 0x90],
+                  why: "mtrr_update_action: fix PAT (amd_vanilla)",
+              },
+              Patch {
+                  va: 0xffffff80003fd89a,
+                  expect: &[0x89, 0xc0, 0x81, 0xe2, 0xff, 0xff, 0x00, 0xff, 0x81, 0xca, 0x00, 0x00, 0x01, 0x00, 0x0f, 0x30],
+                  replace: &[0x89, 0xc0, 0xb8, 0x06, 0x01, 0x07, 0x00, 0xba, 0x06, 0x01, 0x07, 0x00, 0x0f, 0x30, 0x90, 0x90],
+                  why: "mtrr_update_action: fix PAT #2 (amd_vanilla)",
+              },
+              Patch {
+                  va: 0xffffff8000a81efa,
+                  expect: &[0xbb, 0x00, 0x40, 0x03, 0xfe],
+                  replace: &[0xe9, 0xe9, 0x00, 0x00, 0x00],
+                  why: "serial_init: go straight to com1, the fixed addresses of intel's lpss uart are something else on amd",
+              },
+              Patch {
+                  va: 0xffffff8000aca800,
+                  expect: &[0x55, 0x48, 0x89, 0xe5],
+                  replace: &[0xc3, 0x90, 0x90, 0x90],
+                  why: "skip exe boothash salt check (no corecrypto image)",
+              },
+              Patch {
+                  va: 0xffffff8000876722,
+                  expect: &[0x0f, 0x84, 0xf9, 0x08, 0x00, 0x00],
+                  replace: &[0x90, 0x90, 0x90, 0x90, 0x90, 0x90],
+                  why: "shared_region_map_and_slide_setup: map a shared cache whose file lacks the SF_RESTRICTED flag. nothing here sets SIP file flags, the root is unpacked from a tar",
+              },
+              Patch {
+                  va: 0xffffff8000790b1b,
+                  expect: &[0x31, 0xd2, 0x40, 0xf6, 0xc6, 0x08, 0x74, 0x18, 0x8b, 0x80, 0x98, 0x04, 0x00, 0x00, 0x89, 0xc6, 0x81, 0xe6, 0xff, 0x1f, 0x00, 0x00, 0x89, 0xf2, 0x83, 0xca, 0x08, 0xa8, 0x11, 0x0f, 0x44, 0xd6],
+                  replace: &[0xba, 0x02, 0x00, 0x00, 0x00, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90],
+                  why: "csrctl: programs are told allow-unrestricted-fs, else launchd refuses apple daemons and notifyd crashes. the kernel's own csr checks are unchanged",
+              },
+              Patch {
+                  va: 0xffffff80007b6001,
+                  expect: &[0x0f, 0x83, 0x2d, 0x01, 0x00, 0x00],
+                  replace: &[0x90, 0x90, 0x90, 0x90, 0x90, 0x90],
+                  why: "exec: never send the code signature upcall to taskgated, same path as when no task access port is set. with the port set every exec waits on it, including taskgated's own",
+              },
+              Patch {
+                  va: 0xffffff80007cdbf1,
+                  expect: &[0x81, 0xe2, 0x00, 0x00, 0x00, 0x20, 0x0f, 0x84, 0x90, 0x03, 0x00, 0x00],
+                  replace: &[0x81, 0xe2, 0x00, 0x00, 0x00, 0x20, 0x66, 0x0f, 0x1f, 0x44, 0x00, 0x00],
+                  why: "csops: let programs read their own entitlements. nothing marks processes CS_SIGNED without amfi, so every program was told it has none. the kernel still checks the entitlements hash against the code directory, nothing checks the signature itself",
+              },
+              Patch {
+                  va: 0xffffff8000264e2a,
+                  expect: &[0xb8, 0x2e, 0x00, 0x00, 0x00],
+                  replace: &[0xb8, 0x14, 0x00, 0x00, 0x00],
+                  why: "mach_port_is_connection_for_service: with no sandbox message filter answer 20 (no label) not 46 (not supported), libxpc drops every service check-in on 46. the port origin check this stands for is not done",
+              },
+              Patch {
+                  va: 0xffffff80007b5cd4,
+                  expect: &[0xe8, 0xa7, 0x46, 0x2d, 0x00],
+                  replace: &[0x31, 0xc0, 0x90, 0x90, 0x90],
+                  why: "exec: skip the sandbox jit question asked while the new process is not current yet (the real sandbox panics on that). the answer only picked which discarded entitlement lookups ran, the result is the large-file-virtual-addressing entitlement either way",
+              },
+              Patch {
+                  va: 0xffffff80007fe5a7,
+                  expect: &[0x75, 0x21],
+                  replace: &[0xeb, 0x21],
+                  why: "get_lockdown_mode_state: do not sleep until lockdown mode init is done. on x86 that init waits for the IONVRAM resource, there is no nvram driver here, so every caller (getifaddrs in mDNSResponder, so all name lookups) slept forever. the state stays 0 (off)",
+              },
+              Patch {
+                  va: 0xffffff80009a239d,
+                  expect: &[0xbe, 0x01, 0x00, 0x00, 0x00],
+                  replace: &[0xbe, 0x00, 0x00, 0x00, 0x00],
+                  why: "StartIOKitMatching: do not hold the registry root busy waiting for the kext daemon",
+              },
+              Patch {
+                  va: 0xffffff80003c4a0e,
+                  expect: &[0x48, 0x63, 0x50, 0x20, 0x49, 0x8b, 0x14, 0xd6, 0x48, 0x8b, 0x92, 0x40, 0x01, 0x00, 0x00, 0x48, 0x89, 0x8a, 0xf0, 0x00, 0x00, 0x00],
+                  replace: &[0x48, 0x8b, 0x90, 0x40, 0x01, 0x00, 0x00, 0x48, 0x89, 0x8a, 0xf0, 0x00, 0x00, 0x00, 0x48, 0x89, 0x8a, 0x00, 0x01, 0x00, 0x00, 0x90],
+                  why: "pmap_bootstrap: give the nmi entry a cr3 before the first process, an nmi early in the boot was a triple fault",
+              },
+              Patch {
+                  va: 0xffffff80003c3fa8,
+                  expect: &[0x48, 0x63, 0x50, 0x20, 0x48, 0x8d, 0x35, 0xad, 0x60, 0x8b, 0x00, 0x48, 0x8b, 0x14, 0xd6, 0x48, 0x8b, 0x92, 0x40, 0x01, 0x00, 0x00, 0x48, 0x89, 0x8a, 0xf0, 0x00, 0x00, 0x00],
+                  replace: &[0x48, 0x8b, 0x90, 0x40, 0x01, 0x00, 0x00, 0x48, 0x89, 0x8a, 0xf0, 0x00, 0x00, 0x00, 0x48, 0x89, 0x8a, 0x00, 0x01, 0x00, 0x00, 0x0f, 0x1f, 0x84, 0x00, 0x00, 0x00, 0x00, 0x00],
+                  why: "pmap_cpu_init: the same for the other cpus",
+              },
+              Patch {
+                  va: 0xffffff800080f172,
+                  expect: &[0xe8, 0x89, 0x7f, 0xfb, 0xff],
+                  replace: &[0x31, 0xc0, 0x90, 0x90, 0x90],
+                  why: "work_interval_ctl: allow creating work intervals without the PRIV_WORK_INTERVAL grant (no amfi to grant it)",
+              },
+              Patch {
+                  va: 0xffffff8000ad311f,
+                  expect: &[0x85, 0xc0, 0x74, 0xde],
+                  replace: &[0x85, 0xc0, 0x90, 0x90],
+                  why: "PE_init_kprintf: no kprintf on the screen without a serial port, its lock can stop the start of the other cpus",
+              },
+              Patch {
+                  va: 0xffffff80003f2490,
+                  expect: &[0x55, 0x48, 0x89, 0xe5],
+                  replace: &[0xc3, 0x90, 0x90, 0x90],
+                  why: "skip commpage_update_mach_approximate_time (interrupt-time write that faults sporadically)",
+              },
+              Patch {
+                  va: 0xffffff80003f24e0,
+                  expect: &[0x55, 0x48, 0x89, 0xe5],
+                  replace: &[0xc3, 0x90, 0x90, 0x90],
+                  why: "skip commpage_update_mach_continuous_time",
+              },
+              Patch {
+                  va: 0xffffff8000265e80,
+                  expect: &[0x55, 0x48, 0x89, 0xe5],
+                  replace: &[0xc3, 0x90, 0x90, 0x90],
+                  why: "skip arcade_ast (kills user processes that never register with the arcade daemon)",
+              },
+              Patch {
+                  va: 0xffffff80003c61c0,
+                  expect: &[0x55, 0x48, 0x89, 0xe5],
+                  replace: &[0xc3, 0x90, 0x90, 0x90],
+                  why: "skip x86_64_protect_data_const (kexts that start late write to constant data)",
+              },
+              Patch {
+                  va: 0xffffff80007fc230,
+                  expect: &[0x55, 0x48, 0x89, 0xe5],
+                  replace: &[0xc3, 0x90, 0x90, 0x90],
+                  why: "skip trust_cache_runtime_init (needs the 27 amfi interface, absent with Tahoe's amfi)",
+              },
+              Patch {
+                  va: 0xffffff8000ac579c,
+                  expect: &[0x48, 0x89, 0xde, 0x4c, 0x89, 0xf2],
+                  replace: &[0x4c, 0x89, 0xf6, 0x48, 0x89, 0xda],
+                  why: "early kernel map range bounds",
+              },
+              Patch {
+                  va: 0xffffff8000a80b10,
+                  expect: &[0xb8, 0x02, 0x00, 0x00, 0x00],
+                  replace: &[0xb8, 0x01, 0x00, 0x00, 0x00],
+                  why: "standalone kernel counts as a static collection",
+              },
+              Patch {
+                  va: 0xffffff8000200018,
+                  expect: &[0x01, 0x80, 0x21, 0x00],
+                  replace: &[0x01, 0x80, 0x21, 0x80],
+                  why: "kernel header says it is in a collection",
+              },
+              Patch {
+                  va: 0xffffff8000790b1b,
+                  expect: &[0xba, 0x02, 0x00, 0x00, 0x00],
+                  replace: &[0xba, 0x12, 0x00, 0x00, 0x00],
+                  why: "csrctl: programs are also told allow-apple-internal",
+              },
+          ];
+          RSEOF
+          echo "pub mod patches_tahoe;" >> crates/anathema-xboot/src/lib.rs
+      - name: Compile the loader
+        run: cargo build --release -p anathema-xboot --target x86_64-unknown-uefi
