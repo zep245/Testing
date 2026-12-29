@@ -17,6 +17,32 @@ jobs:
           dir="$(xcode-select -p)/Makefiles/CoreOS/Xcode"
           sudo mkdir -p "$dir"
           sudo cp cm/Xcode/BSD.xcconfig "$dir/"
+          # 2) names that Apple's internal SDK has and the public one does not
+          mkdir -p extra
+          cat > extra/hr_build.h <<'H'
+          #ifndef __API_AVAILABLE_PLATFORM_bridgeos
+          #define __API_AVAILABLE_PLATFORM_bridgeos(x) bridgeos,introduced=x
+          #endif
+          #ifndef __API_DEPRECATED_PLATFORM_bridgeos
+          #define __API_DEPRECATED_PLATFORM_bridgeos(x,y) bridgeos,introduced=x,deprecated=y
+          #endif
+          #ifndef __API_UNAVAILABLE_PLATFORM_bridgeos
+          #define __API_UNAVAILABLE_PLATFORM_bridgeos bridgeos,unavailable
+          #endif
+          #ifndef TARGET_OS_EXCLAVEKIT
+          #define TARGET_OS_EXCLAVEKIT 0
+          #endif
+          #ifndef TARGET_OS_EXCLAVECORE
+          #define TARGET_OS_EXCLAVECORE 0
+          #endif
+          H
+          # 3) Apple's crash reporter header is not published: an empty one of our own
+          cat > extra/CrashReporterClient.h <<'H'
+          #pragma once
+          #define CRSetCrashLogMessage(x) ((void)(x))
+          #define CRSetCrashLogMessage2(x) ((void)(x))
+          #define CRGetCrashLogMessage() ((const char *)0)
+          H
       - name: Try to build each part
         run: |
           base=https://github.com/apple-oss-distributions
@@ -37,7 +63,7 @@ jobs:
             if [ -z "$proj" ]; then echo "| $name | no build project | |" >> summary.md; continue; fi
             echo "=== $name"
             if xcodebuild install -project "$proj" -sdk macosx ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO \
-                 OTHER_CFLAGS="\$(inherited) -idirafter $PWD/src/libplatform/private -idirafter $PWD/src/libplatform/include -idirafter $PWD/src/libdispatch -idirafter $PWD/src/xnu/libkern" \
+                 OTHER_CFLAGS="\$(inherited) -include $PWD/extra/hr_build.h -isystem $PWD/src/libdispatch -idirafter $PWD/extra -idirafter $PWD/src/libplatform/private -idirafter $PWD/src/libplatform/include -idirafter $PWD/src/libpthread/private -idirafter $PWD/src/xnu/libkern -idirafter $PWD/src/xnu/osfmk -idirafter $PWD/src/xnu/bsd -idirafter $PWD/src/xnu/EXTERNAL_HEADERS" \
                  CODE_SIGNING_ALLOWED=NO DSTROOT="$PWD/root" OBJROOT="$PWD/obj/$p" SYMROOT="$PWD/sym/$p" \
                  > logs/$name.log 2>&1; then
               echo "| $name | ✅ built | |" >> summary.md
