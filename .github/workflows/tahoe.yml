@@ -52,20 +52,14 @@ jobs:
 
 
           def patches(path):
-              text = open(path, encoding="utf-8").read()
-              for block in re.findall(r"Patch \{(.*?)\n    \}", text, re.S):
-                  va = re.search(r"va:\s*(0x[0-9a-fA-F_]+)", block)
-                  why = re.search(r'why:\s*"([^"]*)"', block)
-                  ex = re.search(r"expect:\s*&\[([^\]]*)\]", block)
-                  if not (va and why):
-                      continue
-                  raw = None
-                  if ex and ";" not in ex[1]:
-                      try:
-                          raw = bytes(int(x, 0) for x in ex[1].replace("\n", " ").split(",") if x.strip())
-                      except ValueError:
-                          pass
-                  yield int(va[1], 16), raw, why[1]
+              text = re.sub(r"//[^\n]*", "", open(path, encoding="utf-8").read())
+              for m in re.finditer(r'va:\s*(0x[0-9a-fA-F_]+),\s*expect:\s*&\[([^\]]*)\],\s*replace:\s*&\[[^\]]*\],\s*why:\s*"([^"]*)"', text):
+                  va, ex, why = m.groups()
+                  try:
+                      raw = None if ";" in ex else bytes(int(x, 0) for x in ex.split(",") if x.strip())
+                  except ValueError:
+                      raw = None
+                  yield int(va, 16), raw, why
 
 
           def hits(data, needle, start, end):
